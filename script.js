@@ -1141,6 +1141,7 @@ function getMedicines() {
     return [];
 }
 function saveMedicines(medicines) {
+    medicines.forEach(m=>{if(m){delete m.expiry;delete m.price;}});
     localStorage.setItem("districtMedicineMedicines", JSON.stringify(medicines));
 }
 
@@ -1206,8 +1207,6 @@ function openMedicineInfo(index) {
     document.getElementById("infoMedicineName").textContent = medicine.name;
     document.getElementById("infoMedicineType").textContent = medicine.type;
     document.getElementById("infoMedicineStock").textContent = Number(medicine.stock||0).toLocaleString();
-    document.getElementById("infoMedicineExpiry").textContent = formatMedicineExpiry(medicine.expiry);
-    document.getElementById("infoMedicinePrice").textContent = medicine.price === "" || medicine.price == null ? "Not set" : `Rs ${moneyValue(medicine.price)}`;
     document.getElementById("medicineInfoModal").classList.add("open");
 }
 function closeMedicineInfo(event) {
@@ -1221,8 +1220,6 @@ function openMedicineEdit(index){
     editingMedicineIndex=index;
     document.getElementById("editMedicineName").value=medicine.name||"";
     document.getElementById("editMedicineStock").value=Number(medicine.stock||0);
-    document.getElementById("editMedicineExpiry").value=medicine.expiry||"";
-    document.getElementById("editMedicinePrice").value=medicine.price==null?"":medicine.price;
     document.getElementById("editMedicineType").value=medicine.type||"OTHER";
     document.querySelectorAll(".edit-medicine-type-option").forEach(b=>b.classList.toggle("selected",b.textContent.trim()===(medicine.type||"OTHER")));
     document.getElementById("editMedicineModal").classList.add("open");
@@ -1236,11 +1233,11 @@ function selectEditMedicineType(type,button){
 function closeMedicineEdit(event){ if(event&&event.target!==event.currentTarget)return; document.getElementById("editMedicineModal")?.classList.remove("open"); editingMedicineIndex=-1; }
 document.getElementById("editMedicineForm")?.addEventListener("submit",function(e){
     e.preventDefault();
-    const name=document.getElementById("editMedicineName").value.trim(), type=document.getElementById("editMedicineType").value, stock=Number(document.getElementById("editMedicineStock").value), expiry=document.getElementById("editMedicineExpiry").value, price=document.getElementById("editMedicinePrice").value;
+    const name=document.getElementById("editMedicineName").value.trim(), type=document.getElementById("editMedicineType").value, stock=Number(document.getElementById("editMedicineStock").value);
     if(!name||!type||!Number.isFinite(stock)||stock<0){showNotification("Missing information","Enter a valid medicine name, category and stock.");return;}
     const medicines=getMedicines();
     if(medicines.some((m,i)=>i!==editingMedicineIndex&&m.name.toLowerCase()===name.toLowerCase())){showNotification("Medicine already exists","Another medicine already uses this name.");return;}
-    medicines[editingMedicineIndex]={...medicines[editingMedicineIndex],name,type,stock,expiry,price:price===""?"":Number(price)};
+    medicines[editingMedicineIndex]={...medicines[editingMedicineIndex],name,type,stock}; delete medicines[editingMedicineIndex].expiry; delete medicines[editingMedicineIndex].price;
     saveMedicines(medicines); renderMedicineDirectory(); updateDashboardData(); closeMedicineEdit(); showNotification("Medicine updated",`${name} was updated successfully.`);
 });
 function openMedicineDelete(index) {
@@ -1270,17 +1267,17 @@ function renderMedicineDirectory() {
     const list=document.getElementById("medicineDirectoryList"); if(!list)return; const medicines=getMedicines();
     const count=document.getElementById("medicineDirectoryCount"); if(count)count.textContent=`${medicines.length} Medicine & Stock Record${medicines.length===1?"":"s"}`; const total=document.getElementById("totalMedicines"); if(total)total.textContent=medicines.length;
     const search=(document.getElementById("medicineDirectorySearch")?.value||"").trim().toLowerCase(); let filtered=activeMedicineFilter==="ALL"?medicines:medicines.filter(m=>m.type===activeMedicineFilter);
-    if(activeMedicineMonth!=="ALL")filtered=filtered.filter(m=>{const d=m.expiry?new Date(m.expiry+"T00:00:00"):null;return d&&!Number.isNaN(d.getTime())&&d.getMonth()+1===Number(activeMedicineMonth)}); if(search)filtered=filtered.filter(m=>m.name.toLowerCase().startsWith(search));
+     if(search)filtered=filtered.filter(m=>m.name.toLowerCase().startsWith(search));
     if(!filtered.length){list.innerHTML=`<div class="medicine-empty-state"><span class="empty-state-icon"><svg viewBox="0 0 24 24"><path d="M7.5 4.5a4 4 0 0 1 5.66 0l6.34 6.34a4 4 0 0 1 0 5.66l-1 1a4 4 0 0 1-5.66 0L6.5 11.16a4 4 0 0 1 0-5.66zM8 8l8 8"/></svg></span><strong>No medicines found</strong><small>${search?"Try another medicine name.":"Use Add Medicine to create a medicine record."}</small></div>`;return;}
-    list.innerHTML=filtered.map(m=>{const i=medicines.indexOf(m),price=m.price===""||m.price==null?"Not set":`Rs ${moneyValue(m.price)}`;return `<div class="medicine-row" tabindex="0"><span class="medicine-sno">${i+1}</span><div class="medicine-product"><strong>${escapeHtml(m.name)}</strong><small>Medicine &amp; stock record</small></div><span class="medicine-expiry">${escapeHtml(formatMedicineExpiry(m.expiry))}</span><span class="medicine-category">${escapeHtml(m.type)}</span><button type="button" class="medicine-stock medicine-stock-button" onclick="startInlineStockEdit(${i}, this)" title="Click to change stock">${Number(m.stock||0).toLocaleString()}</button><span class="medicine-unit-price">${escapeHtml(price)}</span><div class="medicine-actions" aria-label="Medicine actions"><button type="button" class="directory-action edit-action" onclick="openMedicineEdit(${i})" title="Edit medicine" aria-label="Edit medicine"><svg viewBox="0 0 24 24"><path d="M4 20h5L20 9l-5-5L4 15v5zM13.5 5.5l5 5"/></svg></button><button type="button" class="directory-action info-action" onclick="openMedicineInfo(${i})" title="See information" aria-label="See information"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7.2v.1"/></svg></button><button type="button" class="directory-action delete-action" onclick="openMedicineDelete(${i})" title="Delete medicine" aria-label="Delete medicine"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"/></svg></button></div></div>`}).join("");
+    list.innerHTML=filtered.map(m=>{const i=medicines.indexOf(m);return `<div class="medicine-row" tabindex="0"><span class="medicine-sno">${i+1}</span><div class="medicine-product"><strong>${escapeHtml(m.name)}</strong><small>Medicine &amp; stock record</small></div><span class="medicine-category">${escapeHtml(m.type)}</span><button type="button" class="medicine-stock medicine-stock-button" onclick="startInlineStockEdit(${i}, this)" title="Click to change stock">${Number(m.stock||0).toLocaleString()}</button><div class="medicine-actions" aria-label="Medicine actions"><button type="button" class="directory-action edit-action" onclick="openMedicineEdit(${i})" title="Edit medicine" aria-label="Edit medicine"><svg viewBox="0 0 24 24"><path d="M4 20h5L20 9l-5-5L4 15v5zM13.5 5.5l5 5"/></svg></button><button type="button" class="directory-action info-action" onclick="openMedicineInfo(${i})" title="See information" aria-label="See information"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7.2v.1"/></svg></button><button type="button" class="directory-action delete-action" onclick="openMedicineDelete(${i})" title="Delete medicine" aria-label="Delete medicine"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13M10 11v5M14 11v5"/></svg></button></div></div>`}).join("");
 }
 document.getElementById("medicineDirectorySearch")?.addEventListener("input",function(){startMedicineSearch(this);renderMedicineDirectory();});
 document.addEventListener("click",e=>{const box=document.getElementById("medicineDirectoryResults"),input=document.getElementById("medicineDirectorySearch");if(box&&!box.hidden&&!box.contains(e.target)&&e.target!==input)box.hidden=true;});
 document.getElementById("addMedicineForm")?.addEventListener("submit",function(event){
-    event.preventDefault(); const name=document.getElementById("medicineName").value.trim(), type=document.getElementById("medicineType").value, stock=document.getElementById("medicineStock").value, expiry=document.getElementById("medicineExpiry").value, price=document.getElementById("medicinePrice").value;
+    event.preventDefault(); const name=document.getElementById("medicineName").value.trim(), type=document.getElementById("medicineType").value, stock=document.getElementById("medicineStock").value;
     if(!name||!type||stock===""||Number(stock)<0){showNotification("Missing information","Select a medicine type and complete the medicine name and stock.");return;} const medicines=getMedicines();
     if(medicines.some(item=>item.name.toLowerCase()===name.toLowerCase())){showNotification("Medicine already exists","A medicine with this name is already registered.");return;}
-    medicines.push({name,type,stock:Number(stock),expiry,price:price===""?"":Number(price)}); saveMedicines(medicines); renderMedicineDirectory(); updateDashboardData(); closeMedicineModal(); showNotification("Medicine added",`${name} has been added to Medicines & Stock.`);
+    medicines.push({name,type,stock:Number(stock)}); saveMedicines(medicines); renderMedicineDirectory(); updateDashboardData(); closeMedicineModal(); if(window.returnToOutflowAfterMedicine){window.returnToOutflowAfterMedicine=false;document.getElementById("outflowModal")?.classList.add("open");renderOutflowMedicineOptions();} showNotification("Medicine added",`${name} has been added to Medicines & Stock.`);
 });
 renderMedicineDirectory();
 
@@ -1325,9 +1322,9 @@ function openOutflowModal(){
     document.getElementById("outflowModal").classList.add("open");
     document.getElementById("outflowModal").setAttribute("aria-hidden","false");
     document.getElementById("outflowDate").value=todayISO();
-    document.getElementById("outflowQuantity").value=""; document.getElementById("outflowPrice").value="";
+    document.getElementById("outflowQuantity").value="";
     document.getElementById("outflowMedicineSearch").value="";
-    document.getElementById("outflowHospitalType").value=""; document.getElementById("outflowHospital").innerHTML='<option value="">Select hospital</option>';
+    document.getElementById("outflowHospitalType").value=""; document.getElementById("outflowHospitalChecks").innerHTML='<div class="outflow-hospital-empty">Choose a hospital type first.</div>';
     document.querySelectorAll("#outflowModal .outflow-category-chip").forEach((b)=>b.classList.toggle("active",b.dataset.category==="ALL"));
     setOutflowFree(false); renderOutflowMedicineOptions(); renderOutflowDraft();
 }
@@ -1361,7 +1358,6 @@ function renderOutflowMedicineOptions(){
                 select.value=btn.dataset.name;
                 document.getElementById("outflowMedicineSearch").value=btn.dataset.name;
                 box.hidden=true;
-                if(med.price!==""&&document.getElementById("outflowPrice").value==="")document.getElementById("outflowPrice").value=med.price;
             }));
         }
     }
@@ -1370,23 +1366,35 @@ function renderOutflowMedicineOptions(){
 document.getElementById("outflowMedicineSearch")?.addEventListener("input",renderOutflowMedicineOptions);
 document.addEventListener("click",e=>{const box=document.getElementById("outflowMedicineResults"),input=document.getElementById("outflowMedicineSearch");if(box&&!box.hidden&&!box.contains(e.target)&&e.target!==input)box.hidden=true;});
 
-function populateOutflowHospitals(){ const type=document.getElementById("outflowHospitalType").value; const sel=document.getElementById("outflowHospital"); const hs=getHospitals().filter(h=>!type||h.type===type); sel.innerHTML='<option value="">Select hospital</option>'+hs.map(h=>`<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)}</option>`).join(""); }
-function setOutflowFree(value){ outflowFree=value; const b=document.getElementById("outflowFreeButton"); if(b)b.classList.toggle("selected",value); const p=document.getElementById("outflowPrice"); if(p){p.disabled=value;p.value=value?"0":p.value;} }
-function toggleOutflowFree(){ setOutflowFree(!outflowFree); }
-function addOutflowDraft(){
-    const name=document.getElementById("outflowMedicine").value, qty=Number(document.getElementById("outflowQuantity").value), date=document.getElementById("outflowDate").value;
-    const price=outflowFree?0:Number(document.getElementById("outflowPrice").value||0), hospitalType=document.getElementById("outflowHospitalType").value, hospital=document.getElementById("outflowHospital").value;
-    const med=getMedicines().find(m=>m.name===name);
-    if(!med||!qty||qty<1||!date||!hospitalType||!hospital||(!outflowFree && document.getElementById("outflowPrice").value==="")){ showNotification("Missing information","Select a medicine, quantity, date, price/free option and hospital."); return; }
-    const reserved=outflowDraft.filter(x=>x.medicine===name).reduce((s,x)=>s+x.quantity,0);
-    if(qty+reserved>Number(med.stock)){ showNotification("Insufficient stock",`Only ${med.stock-reserved} units are available for ${med.name}.`); return; }
-    outflowDraft.push({medicine:med.name,type:med.type,quantity:qty,date,price,free:outflowFree,hospitalType,hospital});
-    renderOutflowDraft();
-    document.getElementById("outflowMedicineSearch").value=""; renderOutflowMedicineOptions(); document.getElementById("outflowQuantity").value=""; document.getElementById("outflowDate").value=todayISO(); document.getElementById("outflowPrice").value=""; setOutflowFree(false);
-    showNotification("Added to list",`${med.name} was added to the current outflow.`);
+function populateOutflowHospitals(){
+    const type=document.getElementById("outflowHospitalType").value;
+    const box=document.getElementById("outflowHospitalChecks"); if(!box)return;
+    const hospitals=getHospitals().filter(h=>!type||type==="ALL"||h.type===type);
+    box.innerHTML=hospitals.length?hospitals.map((h,i)=>`<label class="outflow-hospital-check"><input type="checkbox" value="${escapeHtml(h.name)}" data-type="${escapeHtml(h.type)}"><span>${escapeHtml(h.name)}</span></label>`).join(""):'<div class="outflow-hospital-empty">No hospitals found for this type.</div>';
 }
-function renderOutflowDraft(){ const list=document.getElementById("outflowDraftList"), count=document.getElementById("outflowDraftCount"); if(count)count.textContent=`${outflowDraft.length} item${outflowDraft.length===1?"":"s"}`; if(!list)return; list.innerHTML=outflowDraft.length?outflowDraft.map((x,i)=>`<div class="outflow-draft-row"><span>${escapeHtml(x.medicine)}</span><span>${x.type}</span><span>${x.quantity}</span><span>${escapeHtml(x.hospital)}</span><span>${formatSmartDate(x.date)}</span><span>${x.free?"Free":escapeHtml(String(x.price))}</span><button type="button" onclick="removeOutflowDraft(${i})" title="Remove"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join(""):'<div class="outflow-draft-empty">No medicines added yet. Select a medicine and press Next.</div>'; }
-function removeOutflowDraft(i){ outflowDraft.splice(i,1); renderOutflowDraft(); }
+function setOutflowFree(value){ outflowFree=!!value; }
+function toggleOutflowFree(){ setOutflowFree(!outflowFree); }
+function openMedicineFromOutflow(){ document.getElementById("outflowModal")?.classList.remove("open"); openMedicineModal(); window.returnToOutflowAfterMedicine=true; }
+function addOutflowDraft(){
+    const name=document.getElementById("outflowMedicine").value, qty=Number(document.getElementById("outflowQuantity").value);
+    const date=todayISO(), med=getMedicines().find(m=>m.name===name);
+    const selected=[...document.querySelectorAll("#outflowHospitalChecks input:checked")].map(x=>({hospital:x.value,hospitalType:x.dataset.type}));
+    if(!med||!Number.isInteger(qty)||qty<1||!selected.length){showNotification("Missing information","Select a medicine, quantity and at least one hospital.");return;}
+    const already=outflowDraft.filter(x=>x.medicine===name).reduce((sum,x)=>sum+Number(x.quantity||0),0);
+    const requested=qty*selected.length;
+    if(requested+already>Number(med.stock||0)){showNotification("Insufficient stock",`You selected ${selected.length} hospitals. ${med.name} needs ${requested+already} units, but only ${med.stock} are available.`);return;}
+    selected.forEach(h=>outflowDraft.push({medicine:med.name,type:med.type,quantity:qty,date,price:0,free:true,hospitalType:h.hospitalType,hospital:h.hospital}));
+    renderOutflowDraft();
+    document.getElementById("outflowMedicineSearch").value="";renderOutflowMedicineOptions();document.getElementById("outflowQuantity").value="";
+    document.querySelectorAll("#outflowHospitalChecks input").forEach(x=>x.checked=false);
+    showNotification("Added to list",`${med.name} was added for ${selected.length} hospital(s).`);
+}
+function renderOutflowDraft(){
+ const list=document.getElementById("outflowDraftList"),count=document.getElementById("outflowDraftCount");
+ if(count)count.textContent=`${outflowDraft.length} item${outflowDraft.length===1?"":"s"}`;if(!list)return;
+ list.innerHTML=outflowDraft.length?outflowDraft.map((x,i)=>`<div class="outflow-draft-row"><span>${escapeHtml(x.medicine)}</span><span>${escapeHtml(x.type)}</span><span>${Number(x.quantity).toLocaleString()}</span><span>${escapeHtml(x.hospital)}</span><span></span><span><button type="button" onclick="removeOutflowDraft(${i})" title="Remove">×</button></span></div>`).join(""):'<div class="outflow-draft-empty">No medicines added yet. Select a medicine and press Next.</div>';
+}
+function removeOutflowDraft(i){outflowDraft.splice(i,1);renderOutflowDraft();}
 function finishOutflow(){
     if(outflowFinishInProgress)return;
     if(!outflowDraft.length){showNotification("Nothing to finish","Add at least one medicine to the outflow list.");return;}
@@ -1402,11 +1410,11 @@ function finishOutflow(){
     const oldOutflowsRaw=localStorage.getItem("districtMedicineOutflows");
     try{
         const medicines=getMedicines();
-        for(const item of draft){
-            const med=medicines.find(entry=>entry.name===item.medicine);
-            if(!med||Number(med.stock)<Number(item.quantity)){
-                throw new Error("One of the medicines no longer has enough stock. Please review the outflow and try again.");
-            }
+        const requestedByMedicine=new Map();
+        draft.forEach(item=>requestedByMedicine.set(item.medicine,(requestedByMedicine.get(item.medicine)||0)+Number(item.quantity||0)));
+        for(const [medicineName,requested] of requestedByMedicine){
+            const med=medicines.find(entry=>entry.name===medicineName);
+            if(!med||Number(med.stock)<requested) throw new Error(`${medicineName} does not have enough stock for all selected hospitals.`);
         }
 
         const batchId="OUT-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
@@ -1415,17 +1423,22 @@ function finishOutflow(){
             med.stock=Number(med.stock)-Number(item.quantity);
         });
         const all=getOutflows();
-        draft.forEach((item,index)=>all.push({...item,id:`${batchId}-${index+1}`,batchId}));
+        const hospitalBatchIds=new Map();
+        draft.forEach((item,index)=>{
+            const hospitalKey=`${item.hospitalType}|${item.hospital}`;
+            if(!hospitalBatchIds.has(hospitalKey))hospitalBatchIds.set(hospitalKey,`${batchId}-${hospitalBatchIds.size+1}`);
+            all.push({...item,id:`${batchId}-${index+1}`,batchId:hospitalBatchIds.get(hospitalKey),distributionId:batchId});
+        });
 
         // Persist both pieces of data before refreshing any UI. Rendering errors
         // must never leave the entry tab stuck in its processing state.
         saveMedicines(medicines);
         saveOutflows(all);
-        latestOutflowReportBatchId=batchId;
+        latestOutflowReportBatchId=hospitalBatchIds.values().next().value||batchId;
 
         // Confirm that the completed batch is actually present in storage before closing.
         const persisted = getOutflows();
-        if (!persisted.some(item => String(item.batchId || "") === batchId)) {
+        if (!persisted.some(item => String(item.distributionId || item.batchId || "") === batchId)) {
             throw new Error("The distribution was not found after saving. Please try again.");
         }
         const modal=document.getElementById("outflowModal");
@@ -1708,15 +1721,15 @@ function confirmOutflowDelete(){
     saveOutflows(remaining);
     renderMedicineDirectory();renderOutflowDirectory();if(typeof renderMonthlyRecords==="function")renderMonthlyRecords();updateDashboardData();closeOutflowDelete();showNotification("Outflow deleted","The complete hospital distribution was deleted and all supplied quantities were returned to stock.");
 }
-function openEditOutflow(i){const x=getOutflows()[i];if(!x)return;editingOutflowIndex=i;editOutflowMedicineCategory="ALL";document.querySelectorAll("#editOutflowModal .outflow-category-chip").forEach(b=>b.classList.toggle("active",b.dataset.category==="ALL"));const ms=document.getElementById("editOutflowMedicine");ms.innerHTML='<option value="">Select medicine</option>'+getMedicines().map(m=>`<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} — ${escapeHtml(m.type)} — Stock ${escapeHtml(m.stock)}</option>`).join("");ms.value=x.medicine;document.getElementById("editOutflowMedicineSearch").value=x.medicine;document.getElementById("editOutflowQuantity").value=x.quantity;document.getElementById("editOutflowDate").value=x.date;document.getElementById("editOutflowPrice").value=x.price;editOutflowFree=!!x.free;document.getElementById("editOutflowFreeButton").classList.toggle("selected",editOutflowFree);document.getElementById("editOutflowPrice").disabled=editOutflowFree;document.getElementById("editOutflowHospitalType").value=x.hospitalType;populateEditOutflowHospitals();document.getElementById("editOutflowHospital").value=x.hospital;document.getElementById("editOutflowModal").classList.add("open");renderEditOutflowMedicineOptions();}
+function openEditOutflow(i){const x=getOutflows()[i];if(!x)return;editingOutflowIndex=i;editOutflowMedicineCategory="ALL";document.querySelectorAll("#editOutflowModal .outflow-category-chip").forEach(b=>b.classList.toggle("active",b.dataset.category==="ALL"));const ms=document.getElementById("editOutflowMedicine");ms.innerHTML='<option value="">Select medicine</option>'+getMedicines().map(m=>`<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} — ${escapeHtml(m.type)} — Stock ${escapeHtml(m.stock)}</option>`).join("");ms.value=x.medicine;document.getElementById("editOutflowMedicineSearch").value=x.medicine;document.getElementById("editOutflowQuantity").value=x.quantity;document.getElementById("editOutflowDate").value=x.date;document.getElementById("editOutflowPrice").value=x.price;editOutflowFree=true;document.getElementById("editOutflowPrice").value=0;document.getElementById("editOutflowHospitalType").value=x.hospitalType;populateEditOutflowHospitals();document.getElementById("editOutflowHospital").value=x.hospital;document.getElementById("editOutflowModal").classList.add("open");renderEditOutflowMedicineOptions();}
 function closeEditOutflow(e){if(e&&e.target!==e.currentTarget)return;document.getElementById("editOutflowModal")?.classList.remove("open");editingOutflowIndex=-1;}
 function populateEditOutflowHospitals(){const type=document.getElementById("editOutflowHospitalType").value,sel=document.getElementById("editOutflowHospital"),current=sel.value;sel.innerHTML='<option value="">Select hospital</option>'+getHospitals().filter(h=>!type||h.type===type).map(h=>`<option value="${escapeHtml(h.name)}">${escapeHtml(h.name)}</option>`).join("");if(current)sel.value=current;}
-function toggleEditOutflowFree(){editOutflowFree=!editOutflowFree;document.getElementById("editOutflowFreeButton").classList.toggle("selected",editOutflowFree);document.getElementById("editOutflowPrice").disabled=editOutflowFree;if(editOutflowFree)document.getElementById("editOutflowPrice").value=0;}
+function toggleEditOutflowFree(){editOutflowFree=true;}
 function saveEditedOutflow(){
     if(editingOutflowIndex<0)return;
     const items=getOutflows(),old=items[editingOutflowIndex];if(!old)return;
-    const name=document.getElementById("editOutflowMedicine").value,qty=Number(document.getElementById("editOutflowQuantity").value),date=document.getElementById("editOutflowDate").value,price=editOutflowFree?0:Number(document.getElementById("editOutflowPrice").value||0),hospitalType=document.getElementById("editOutflowHospitalType").value,hospital=document.getElementById("editOutflowHospital").value,meds=getMedicines(),newMed=meds.find(m=>m.name===name);
-    if(!newMed||!qty||!date||!hospitalType||!hospital||(!editOutflowFree&&document.getElementById("editOutflowPrice").value==="")){showNotification("Missing information","Complete all edit fields before saving.");return;}
+    const name=document.getElementById("editOutflowMedicine").value,qty=Number(document.getElementById("editOutflowQuantity").value),date=document.getElementById("editOutflowDate").value||old.date,price=0,hospitalType=document.getElementById("editOutflowHospitalType").value,hospital=document.getElementById("editOutflowHospital").value,meds=getMedicines(),newMed=meds.find(m=>m.name===name);
+    if(!newMed||!qty||!date||!hospitalType||!hospital){showNotification("Missing information","Complete all edit fields before saving.");return;}
     const oldMed=meds.find(m=>m.name===old.medicine);if(oldMed)oldMed.stock=Number(oldMed.stock)+Number(old.quantity);
     if(Number(newMed.stock)<qty){if(oldMed)oldMed.stock=Number(oldMed.stock)-Number(old.quantity);showNotification("Insufficient stock","There is not enough stock for the new quantity.");return;}
     newMed.stock=Number(newMed.stock)-qty;items[editingOutflowIndex]={...old,medicine:newMed.name,type:newMed.type,quantity:qty,date,price,free:editOutflowFree,hospitalType,hospital};saveMedicines(meds);saveOutflows(items);renderMedicineDirectory();renderOutflowDirectory();if(typeof renderMonthlyRecords==="function")renderMonthlyRecords();updateDashboardData();closeEditOutflow();showNotification("Outflow updated","The distribution record and stock were updated.");
@@ -1732,8 +1745,8 @@ function getMonthlyDateParts(value){
     return {year:match[1], month:String(Number(match[2])), day:String(Number(match[3]))};
 }
 
-function populateOutflowDirectoryFilters(){
-    const groups=getOutflowGroups();
+function populateOutflowDirectoryFilters(sourceGroups){
+    const groups=sourceGroups||getOutflowGroups();
     const hospital=document.getElementById("outflowDirectoryHospital"), month=document.getElementById("outflowDirectoryMonth"), year=document.getElementById("outflowDirectoryYear");
     const type=document.getElementById("outflowDirectoryType")?.value||"ALL";
     if(hospital){const old=hospital.value||"ALL";const names=[...new Set(groups.filter(g=>type==="ALL"||(g.items[0]?.hospitalType===type)).map(g=>g.items[0]?.hospital).filter(Boolean))].sort((a,b)=>a.localeCompare(b));hospital.innerHTML='<option value="ALL">All Hospitals</option>'+names.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");hospital.value=names.includes(old)?old:"ALL";}
@@ -1742,11 +1755,15 @@ function populateOutflowDirectoryFilters(){
     if(year){const old=year.value||"ALL";const years=[...new Set(parts.map(x=>x.year).filter(Boolean))].sort((a,b)=>Number(b)-Number(a));year.innerHTML='<option value="ALL">All Years</option>'+years.map(y=>`<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join("");year.value=years.includes(old)?old:"ALL";}
 }
 function resetOutflowDirectoryFilters(){["outflowDirectorySearch","outflowDirectoryType","outflowDirectoryHospital","outflowDirectoryMonth","outflowDirectoryYear"].forEach(id=>{const el=document.getElementById(id);if(el)el.value=id==="outflowDirectorySearch"?"":"ALL";});populateOutflowDirectoryFilters();renderOutflowDirectory();}
-["outflowDirectorySearch","outflowDirectoryType","outflowDirectoryHospital","outflowDirectoryMonth","outflowDirectoryYear"].forEach(id=>document.getElementById(id)?.addEventListener(id==="outflowDirectorySearch"?"input":"change",()=>{if(id==="outflowDirectoryType")populateOutflowDirectoryFilters();renderOutflowDirectory();}));
+let outflowDirectoryRenderTimer=0;
+["outflowDirectorySearch","outflowDirectoryType","outflowDirectoryHospital","outflowDirectoryMonth","outflowDirectoryYear"].forEach(id=>document.getElementById(id)?.addEventListener(id==="outflowDirectorySearch"?"input":"change",()=>{
+    if(id==="outflowDirectoryType")populateOutflowDirectoryFilters();
+    if(id==="outflowDirectorySearch"){clearTimeout(outflowDirectoryRenderTimer);outflowDirectoryRenderTimer=setTimeout(renderOutflowDirectory,120);}else renderOutflowDirectory();
+}));
 function renderOutflowDirectory(){
     const list=document.getElementById("outflowDirectoryList");if(!list)return;
-    populateOutflowDirectoryFilters();
     const allGroups=getOutflowGroups();
+    populateOutflowDirectoryFilters(allGroups);
     const search=(document.getElementById("outflowDirectorySearch")?.value||"").trim().toLowerCase();
     const type=document.getElementById("outflowDirectoryType")?.value||"ALL", hospital=document.getElementById("outflowDirectoryHospital")?.value||"ALL", month=document.getElementById("outflowDirectoryMonth")?.value||"ALL", year=document.getElementById("outflowDirectoryYear")?.value||"ALL";
     const groups=allGroups.filter(g=>{const first=g.items[0]||{},parts=getMonthlyDateParts(first.date);const hay=[first.hospital,first.hospitalType,...g.items.map(x=>x.medicine)].join(" ").toLowerCase();return (!search||hay.includes(search))&&(type==="ALL"||first.hospitalType===type)&&(hospital==="ALL"||first.hospital===hospital)&&(month==="ALL"||parts.month===String(month))&&(year==="ALL"||parts.year===year);});

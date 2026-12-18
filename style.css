@@ -5764,3 +5764,34 @@ body.light .custom-select-shell>.custom-select-trigger:hover{background:#fff;bor
         max-height: calc(100vh - 92px) !important;
     }
 }
+
+/* Quetta Medicine Store — streamlined medicine/outflow update */
+.medicine-table-head,.medicine-row{grid-template-columns:52px minmax(170px,1.8fr) 90px 110px 112px!important}
+.medicine-expiry,.medicine-unit-price{display:none!important}
+.outflow-hospital-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:7px;max-height:150px;overflow:auto;padding:9px;border:1px solid rgba(91,155,218,.16);border-radius:12px;background:rgba(0,0,0,.12);scrollbar-width:thin}
+.outflow-hospital-check{display:flex!important;align-items:center;gap:8px;padding:8px 9px;border:1px solid rgba(100,160,220,.12);border-radius:9px;background:rgba(65,130,200,.055);color:var(--text)!important;font-size:10px!important;cursor:pointer}
+.outflow-hospital-check input{width:15px;height:15px;margin:0;accent-color:#28b98f}
+.outflow-hospital-empty{grid-column:1/-1;color:var(--muted);font-size:10px;padding:10px;text-align:center}
+.outflow-add-medicine-row{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:3px}
+.outflow-add-medicine-btn{border:1px solid rgba(43,210,159,.28);background:rgba(43,210,159,.09);color:#42d6ae;border-radius:10px;padding:9px 13px;font-size:10px;font-weight:800;cursor:pointer}
+.outflow-add-medicine-row>span{color:var(--muted);font-size:9px}
+.outflow-modal{display:flex;flex-direction:column}
+.outflow-draft-card{min-height:120px}
+.outflow-draft-list{max-height:190px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.outflow-modal-actions{position:sticky;bottom:-1px;z-index:8;margin:12px -2px -2px;padding:10px 2px 2px;background:linear-gradient(180deg,rgba(13,29,49,.88),rgba(13,29,49,.98));backdrop-filter:blur(12px);flex-shrink:0}
+body.light .outflow-modal-actions{background:linear-gradient(180deg,rgba(247,250,253,.9),rgba(247,250,253,.98))}
+.outflow-modal-actions button{flex-shrink:0}
+.outflow-draft-row{grid-template-columns:minmax(110px,1.4fr) 48px 45px minmax(100px,1fr) 20px 25px}
+.outflow-draft-row>span{min-width:0;overflow-wrap:anywhere}
+.outflow-draft-row button{font-size:16px}
+/* Reduce expensive paint work on long directories without changing their layout. */
+.medicine-row,.outflow-row,.hospital-row{content-visibility:auto;contain-intrinsic-size:56px}
+@media(max-width:620px){.outflow-hospital-checks{grid-template-columns:1fr}.outflow-modal-actions{position:sticky;bottom:-1px}.medicine-table-head,.medicine-row{grid-template-columns:34px minmax(0,1fr) auto!important}.medicine-row .medicine-category{grid-column:2}.medicine-row .medicine-actions{grid-column:3;grid-row:1 / span 3}}
+/* Remove legacy expiry and pricing details from all medicine/outflow views. */
+#monthlyPricing,#monthlyPricing+*{display:none!important}
+.outflow-group-summary #infoOutflowPrice{display:none!important}
+.outflow-group-summary>div:has(#infoOutflowPrice){display:none!important}
+.outflow-info-medicine-meta span:nth-child(2),.outflow-info-medicine-meta span:nth-child(3),.outflow-info-medicine-meta span:nth-child(5){display:none!important}
+.monthly-table-head>span:nth-child(8),.monthly-table-head>span:nth-child(9),.monthly-table-head>span:nth-child(10),.monthly-record-row>*:nth-child(8),.monthly-record-row>*:nth-child(9),.monthly-record-row>*:nth-child(10){display:none!important}
+.monthly-info-grid #monthlyInfoExpiry,.monthly-info-grid #monthlyInfoPricing,.monthly-info-grid #monthlyInfoUnitPrice,.monthly-info-grid #monthlyInfoTotal{display:none!important}
+.monthly-info-grid>div:has(#monthlyInfoExpiry),.monthly-info-grid>div:has(#monthlyInfoPricing),.monthly-info-grid>div:has(#monthlyInfoUnitPrice),.monthly-info-grid>div:has(#monthlyInfoTotal){display:none!important}
