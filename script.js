@@ -2083,3 +2083,95 @@ if (typeof updateDashboardData === "function") updateDashboardData();
         console.warn("Could not restore saved login:", error);
     }
 })();
+
+
+/* =========================================================
+   DECEMBER 2026 UPDATE: monthly hospital editor + two Word reports
+   ========================================================= */
+let activeMonthlyGroupKey = '';
+function openEditHospitalMonth(groupKey){
+  const group=getOutflowGroups().find(g=>String(g.key)===String(groupKey));
+  if(!group)return;
+  activeMonthlyGroupKey=String(group.key);
+  const first=group.items[0]||{};
+  let modal=document.getElementById('hospitalMonthEditModal');
+  if(!modal){
+    modal=document.createElement('div'); modal.id='hospitalMonthEditModal'; modal.className='modal-backdrop';
+    modal.innerHTML=`<div class="modal-card hospital-month-editor" role="dialog" aria-modal="true" aria-labelledby="hospitalMonthEditTitle"><div class="modal-header"><div><span class="section-kicker">DISTRIBUTION MANAGEMENT</span><h2 id="hospitalMonthEditTitle">Edit hospital distribution</h2><p id="hospitalMonthEditSubtitle"></p></div><button type="button" class="modal-close" onclick="closeHospitalMonthEditor()" aria-label="Close">×</button></div><div class="hospital-month-editor-toolbar"><label>Hospital<select id="hospitalMonthEditHospital" disabled></select></label><label>Distribution month<input id="hospitalMonthEditMonth" disabled></label><button type="button" class="primary-btn" onclick="addHospitalMonthEditRow()">+ Add medicine</button></div><div id="hospitalMonthEditRows" class="hospital-month-edit-rows"></div><div class="modal-footer"><button type="button" class="secondary-btn" onclick="closeHospitalMonthEditor()">Cancel</button><button type="button" class="primary-btn" onclick="saveHospitalMonthEdit()">Save changes</button></div></div>`;
+    document.body.appendChild(modal);
+  }
+  const p=getMonthlyDateParts(first.date); const monthName=MONTH_NAMES[Math.max(0,Number(p.month)-1)]||'Unknown';
+  document.getElementById('hospitalMonthEditSubtitle').textContent=`${first.hospitalType||''} • ${monthName} ${p.year||''} • edit, add or remove supplied medicines`;
+  document.getElementById('hospitalMonthEditHospital').innerHTML=`<option>${escapeHtml(first.hospital||'')}</option>`;
+  document.getElementById('hospitalMonthEditMonth').value=`${monthName} ${p.year||''}`;
+  renderHospitalMonthEditRows(group.items);
+  modal.classList.add('open'); modal.setAttribute('aria-hidden','false');
+}
+function renderHospitalMonthEditRows(rows){
+  const box=document.getElementById('hospitalMonthEditRows'); if(!box)return;
+  const meds=getMedicines();
+  box.innerHTML=rows.map((r,i)=>`<div class="hospital-month-edit-row" data-record-id="${escapeHtml(String(r.id||''))}"><label>Medicine<select class="hme-medicine">${meds.map(m=>`<option value="${escapeHtml(m.name)}" ${m.name===r.medicine?'selected':''}>${escapeHtml(m.name)} (${escapeHtml(m.type||'OTHER')})</option>`).join('')}</select></label><label>Quantity<input class="hme-quantity" type="number" min="1" step="1" value="${Number(r.quantity||0)}"></label><label>Date<input class="hme-date" type="date" value="${escapeHtml(r.date||todayISO())}"></label><button type="button" class="directory-action delete-action" onclick="this.closest('.hospital-month-edit-row').remove()" title="Remove medicine" aria-label="Remove medicine">×</button></div>`).join('')||'<div class="dashboard-empty-state">No medicines in this monthly distribution. Add a medicine to continue.</div>';
+}
+function addHospitalMonthEditRow(){
+  const box=document.getElementById('hospitalMonthEditRows'); if(!box)return;
+  const meds=getMedicines(); if(!meds.length){showNotification('No medicines','Add a medicine in Medicines & Stock first.');return;}
+  const row=document.createElement('div'); row.className='hospital-month-edit-row'; row.dataset.recordId='';
+  row.innerHTML=`<label>Medicine<select class="hme-medicine">${meds.map(m=>`<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)} (${escapeHtml(m.type||'OTHER')})</option>`).join('')}</select></label><label>Quantity<input class="hme-quantity" type="number" min="1" step="1" value="1"></label><label>Date<input class="hme-date" type="date" value="${todayISO()}"></label><button type="button" class="directory-action delete-action" onclick="this.closest('.hospital-month-edit-row').remove()" title="Remove medicine" aria-label="Remove medicine">×</button>`;
+  box.appendChild(row); row.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function closeHospitalMonthEditor(){const m=document.getElementById('hospitalMonthEditModal');if(m){m.classList.remove('open');m.setAttribute('aria-hidden','true');}activeMonthlyGroupKey='';}
+function saveHospitalMonthEdit(){
+  const group=getOutflowGroups().find(g=>String(g.key)===activeMonthlyGroupKey); if(!group)return;
+  const rows=[...document.querySelectorAll('#hospitalMonthEditRows .hospital-month-edit-row')];
+  const first=group.items[0]||{}; const original=group.items.map(x=>({...x}));
+  const proposed=rows.map(row=>{const med=getMedicines().find(m=>m.name===row.querySelector('.hme-medicine')?.value);return {id:row.dataset.recordId||`edit-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,medicine:med?.name||'',type:med?.type||'OTHER',quantity:Number(row.querySelector('.hme-quantity')?.value||0),date:row.querySelector('.hme-date')?.value||'',price:0,free:true,hospitalType:first.hospitalType,hospital:first.hospital,batchId:first.batchId||group.key,distributionId:first.distributionId||group.key};});
+  if(proposed.some(x=>!x.medicine||!Number.isInteger(x.quantity)||x.quantity<1||!x.date)){showNotification('Check medicine details','Every row needs a medicine, whole-number quantity and date.');return;}
+  const meds=getMedicines();
+  original.forEach(x=>{const m=meds.find(v=>v.name===x.medicine);if(m)m.stock=Number(m.stock||0)+Number(x.quantity||0);});
+  for(const x of proposed){const m=meds.find(v=>v.name===x.medicine);if(!m||Number(m.stock||0)<x.quantity){showNotification('Insufficient stock',`${x.medicine} does not have enough available stock.`);return;}m.stock=Number(m.stock||0)-x.quantity;}
+  const all=getOutflows(); const ids=new Set(original.map(x=>String(x.id))); const remaining=all.filter(x=>!ids.has(String(x.id)));
+  saveMedicines(meds); saveOutflows([...remaining,...proposed]);
+  closeHospitalMonthEditor(); renderMedicineDirectory(); renderOutflowDirectory(); updateDashboardData();
+  showNotification('Distribution updated','The hospital monthly distribution and current stock have been updated.');
+}
+
+// Render one row per hospital per month; actions apply to the complete monthly group.
+const _renderOutflowDirectoryBase = renderOutflowDirectory;
+renderOutflowDirectory=function(){
+  const list=document.getElementById('outflowDirectoryList'); if(!list)return;
+  const groups=getOutflowGroups(); populateOutflowDirectoryFilters(groups);
+  const search=(document.getElementById('outflowDirectorySearch')?.value||'').trim().toLowerCase();
+  const type=document.getElementById('outflowDirectoryType')?.value||'ALL', hospital=document.getElementById('outflowDirectoryHospital')?.value||'ALL', month=document.getElementById('outflowDirectoryMonth')?.value||'ALL', year=document.getElementById('outflowDirectoryYear')?.value||'ALL';
+  const visible=groups.filter(g=>{const f=g.items[0]||{},p=getMonthlyDateParts(f.date);return (!search||[f.hospital,f.hospitalType,...g.items.map(x=>x.medicine)].join(' ').toLowerCase().includes(search))&&(type==='ALL'||f.hospitalType===type)&&(hospital==='ALL'||f.hospital===hospital)&&(month==='ALL'||p.month===String(month))&&(year==='ALL'||p.year===year);});
+  const count=document.getElementById('outflowDirectoryCount');if(count)count.textContent=`${visible.length} hospital-month distribution${visible.length===1?'':'s'}`;
+  if(!visible.length){list.innerHTML='<div class="medicine-empty-state"><strong>No medicine outflow records</strong><small>Complete a Medicine Outflow entry to see distributions here.</small></div>';return;}
+  list.innerHTML=visible.map((g,i)=>{const f=g.items[0]||{},p=getMonthlyDateParts(f.date),mn=MONTH_NAMES[Math.max(0,Number(p.month)-1)]||'';return `<div class="outflow-row outflow-group-row"><span>${i+1}</span><div class="outflow-group-hospital"><strong>${escapeHtml(f.hospital||'—')}</strong><small>${escapeHtml(f.hospitalType||'—')} • ${mn} ${p.year||''}</small></div><span>${escapeHtml(formatSmartDate(f.date))}</span><strong>${g.items.length}</strong><strong>${outflowGroupUnits(g).toLocaleString()}</strong><div class="directory-actions"><button class="directory-action info-action" onclick="openOutflowInfo('${escapeHtml(String(g.key))}')" title="Info" aria-label="Info">i</button><button class="directory-action edit-action" onclick="openEditHospitalMonth('${escapeHtml(String(g.key))}')" title="Edit monthly distribution" aria-label="Edit">✎</button><button class="directory-action delete-action" onclick="openOutflowDelete('${escapeHtml(String(g.key))}')" title="Delete monthly distribution" aria-label="Delete">×</button></div></div>`;}).join('');
+};
+
+// Build a lightweight, editable Word document using the already-loaded JSZip engine.
+function createSimpleWordDocx(paragraphs, filename){
+  const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const body=paragraphs.map(p=>p.table?`<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="6" w:color="000000"/><w:left w:val="single" w:sz="6" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:color="000000"/><w:right w:val="single" w:sz="6" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:color="777777"/><w:insideV w:val="single" w:sz="4" w:color="777777"/></w:tblBorders></w:tblPr>${p.table.map((row,ri)=>`<w:tr>${row.map(c=>`<w:tc><w:tcPr><w:tcW w:w="3600" w:type="dxa"/>${ri===0?'<w:shd w:fill="E7E7E7"/>':''}</w:tcPr><w:p><w:r><w:rPr>${ri===0?'<w:b/>':''}<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">${esc(c)}</w:t></w:r></w:p></w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`:`<w:p><w:pPr><w:spacing w:after="${p.after??100}"/><w:jc w:val="${p.center?'center':'left'}"/></w:pPr><w:r><w:rPr>${p.bold?'<w:b/>':''}<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="${p.size||22}"/></w:rPr><w:t xml:space="preserve">${esc(p.text)}</w:t></w:r></w:p>`).join('');
+  const zip=new JSZip();zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');zip.file('word/document.xml',`<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>`);zip.generateAsync({type:'blob'}).then(blob=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);});
+}
+function generatePresentStockWordReport(){
+  const medicines=getMedicines();if(!medicines.length){showNotification('No stock data','Add medicines and stock before generating this report.');return;}
+  const categories=[['Tablets','TAB'],['Capsules','CAP'],['Syrups','SYP'],['Injections/Infusions','INJ'],['Miscellaneous items','OTHER']];
+  const paras=[{text:'To,',size:22},{text:'The District Health Officer,',size:22},{text:'Quetta.',size:22},{text:'Subject: Categorized Medicine Stock Report at District Main Store District Quetta',bold:true,size:22,after:220},{text:'R/Sir,',size:22},{text:'On the subject cited above it is stated that the present categorized medicine stock report at District Main Store District Quetta is hereby attached below:',size:22},{text:`Categorized Medicine Stock Report of ${MONTH_NAMES[new Date().getMonth()]} ${new Date().getFullYear()}`,bold:true,size:24,center:true,after:160},{text:`Total items: ${medicines.length}`,bold:true,size:22}];
+  categories.forEach(([label,type])=>{const rows=medicines.filter(m=>String(m.type||'OTHER').toUpperCase()===type);paras.push({text:`${label} (${rows.length} Items)`,bold:true,size:22,after:60});paras.push({table:[['S.No','Item','Quantity'],...rows.map((m,i)=>[String(i+1),m.name,`${Number(m.stock||0).toLocaleString()} ${type==='TAB'?'Tablets':type==='CAP'?'Capsules':type==='SYP'?'Bottles':type==='INJ'?'Ampoules':'Units'}`])]});});
+  paras.push({text:'',after:500},{text:'Pharmacist',bold:true,size:22},{text:'(District Main Pharmacy)',size:20});
+  createSimpleWordDocx(paras,`Present-Stock-Report-${todayISO()}.docx`);
+}
+function generateMonthlyDistributedWordReport(){
+  const now=new Date(),month=now.getMonth()+1,year=String(now.getFullYear());
+  const records=getOutflows().filter(x=>{const p=getMonthlyDateParts(x.date);return p.year===year&&p.month===String(month);});
+  if(!records.length){showNotification('No distributions','There are no medicine distributions recorded for the current month.');return;}
+  const groups=new Map();records.forEach(x=>{const k=`${x.hospitalType||''}|${x.hospital||''}`;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
+  const paras=[{text:'DISTRICT QUETTA MEDICINE STORE',bold:true,size:26,center:true},{text:`Monthly Distributed Medicine Report — ${MONTH_NAMES[now.getMonth()]} ${year}`,bold:true,size:24,center:true,after:200}];
+  for(const items of groups.values()){const first=items[0];const medMap=new Map();items.forEach(x=>medMap.set(x.medicine,(medMap.get(x.medicine)||0)+Number(x.quantity||0)));paras.push({text:`${first.hospitalType||''} — ${first.hospital||''}`,bold:true,size:22,after:60});paras.push({table:[['S.No','Medicine','Quantity Distributed'],...[...medMap].map(([name,qty],i)=>[String(i+1),name,qty.toLocaleString()])]});paras.push({text:'',after:100});}
+  createSimpleWordDocx(paras,`Distributed-Medicines-${MONTH_NAMES[now.getMonth()]}-${year}.docx`);
+}
+
+// Improve long-page rendering and scrolling without costly animation effects.
+document.documentElement.classList.add('smooth-store-ui');
+
