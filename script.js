@@ -144,36 +144,12 @@ function togglePassword(inputId, button) {
 
 
 /* ==========================================
-   CNIC NUMBERS ONLY
+   USERNAME INPUT NORMALIZATION
 ========================================== */
-
-const cnicInputs = [
-
-    document.getElementById("loginCnic"),
-
-    document.getElementById("registerCnic"),
-
-    document.getElementById("forgotCnic")
-
-];
-
-
-cnicInputs.forEach((input) => {
-
-    input.addEventListener(
-        "input",
-        () => {
-
-            input.value =
-                input.value
-                .replace(/\D/g, "")
-                .slice(0, 13);
-
-        }
-    );
-
-});
-
+const usernameInputs = [document.getElementById("loginUsername"), document.getElementById("registerUsername")];
+usernameInputs.forEach(input => input?.addEventListener("input", () => {
+    input.value = input.value.replace(/\s/g, "").slice(0, 40);
+}));
 
 /* ==========================================
    THEME
@@ -226,17 +202,17 @@ registerFormElement.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const name = document.getElementById("registerName").value.trim();
-    const cnic = document.getElementById("registerCnic").value.trim();
+    const username = document.getElementById("registerUsername").value.trim().toLowerCase();
     const password = document.getElementById("registerPassword").value;
     const confirmPassword = document.getElementById("confirmPassword").value;
 
-    if (!name || !cnic || !password) {
+    if (!name || !username || !password) {
         showNotification("Missing information", "Please complete all fields.");
         return;
     }
 
-    if (!/^\d{13}$/.test(cnic)) {
-        showNotification("Invalid CNIC", "CNIC must contain exactly 13 digits.");
+    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) {
+        showNotification("Invalid username", "Use 3–40 letters, numbers, dots, underscores or hyphens.");
         return;
     }
 
@@ -254,7 +230,7 @@ registerFormElement.addEventListener("submit", async (event) => {
         const response = await fetch("/api/state?key=register", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, cnic, password })
+            body: JSON.stringify({ name, username, password })
         });
 
         const result = await response.json();
@@ -290,48 +266,30 @@ registerFormElement.addEventListener("submit", async (event) => {
 
 loginFormElement.addEventListener('submit', async (event) => {
   event.preventDefault();
-
-  const cnic = document.getElementById('loginCnic').value.trim();
+  const username = document.getElementById('loginUsername').value.trim().toLowerCase();
   const password = document.getElementById('loginPassword').value;
-
-  if (!/^\d{13}$/.test(cnic)) {
-    showNotification('Invalid CNIC', 'Enter your complete 13 digit CNIC.');
+  if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) {
+    showNotification('Invalid username', 'Enter a valid username (3–40 characters).');
     return;
   }
-
   try {
     const response = await fetch('/api/state/login', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({ cnic, password })
+      method: 'POST', headers: {'Content-Type':'application/json','Accept':'application/json'},
+      body: JSON.stringify({ username, password })
     });
-
     const result = await response.json();
-
     if (!response.ok || !result.ok || !result.user) {
-      showNotification(
-        'Login failed',
-        result.error || 'Check your CNIC and password.'
-      );
+      showNotification('Login failed', result.error || 'Check your username and password.');
       return;
     }
-
-    localStorage.setItem(
-      'districtLoggedInUser',
-      JSON.stringify(result.user)
-    );
-
+    const remember = !!document.getElementById('rememberMe')?.checked;
+    localStorage.removeItem('districtLoggedInUser');
+    sessionStorage.removeItem('districtLoggedInUser');
+    (remember ? localStorage : sessionStorage).setItem('districtLoggedInUser', JSON.stringify(result.user));
     openDashboard(result.user);
   } catch (error) {
     console.error('Login request failed:', error);
-
-    showNotification(
-      'Connection error',
-      'Could not connect to the login server. Please try again.'
-    );
+    showNotification('Connection error', 'Could not connect to the login server. Please try again.');
   }
 });
 
@@ -831,7 +789,8 @@ function logout() {
     dashboardPage.classList.remove(
         "active"
     );
-
+    localStorage.removeItem("districtLoggedInUser");
+    sessionStorage.removeItem("districtLoggedInUser");
     authPage.style.display =
         "block";
 
@@ -908,7 +867,7 @@ function showNotification(
 ========================================================= */
 
 function getCurrentDashboardUser() {
-    const saved = localStorage.getItem("districtLoggedInUser");
+    const saved = localStorage.getItem("districtLoggedInUser") || sessionStorage.getItem("districtLoggedInUser");
     return saved ? JSON.parse(saved) : null;
 }
 
@@ -919,7 +878,7 @@ function openProfileMenu() {
     const initial = (user.name || "U").charAt(0).toUpperCase();
     document.getElementById("modalProfileInitial").textContent = initial;
     document.getElementById("modalProfileName").textContent = user.name || "Store User";
-    document.getElementById("modalProfileCnic").textContent = user.cnic || "—";
+    document.getElementById("modalProfileCnic").textContent = user.username || user.cnic || "—";
     document.getElementById("profilePasswordPanel").classList.remove("open");
     document.getElementById("profileCurrentPassword").value = "";
     document.getElementById("profileNewPassword").value = "";
@@ -971,7 +930,8 @@ function changePasswordFromProfile() {
     users[index].password = next;
     saveUsers(users);
     const updatedUser = { ...user, password: next };
-    localStorage.setItem("districtLoggedInUser", JSON.stringify(updatedUser));
+    const targetStorage = localStorage.getItem("districtLoggedInUser") ? localStorage : sessionStorage;
+    targetStorage.setItem("districtLoggedInUser", JSON.stringify(updatedUser));
     document.getElementById("profilePasswordPanel").classList.remove("open");
     document.getElementById("profileCurrentPassword").value = "";
     document.getElementById("profileNewPassword").value = "";
@@ -1324,7 +1284,7 @@ function openOutflowModal(){
     document.getElementById("outflowDate").value=todayISO();
     document.getElementById("outflowQuantity").value="";
     document.getElementById("outflowMedicineSearch").value="";
-    document.getElementById("outflowHospitalType").value=""; document.getElementById("outflowHospitalChecks").innerHTML='<div class="outflow-hospital-empty">Choose a hospital type first.</div>';
+    document.getElementById("outflowHospitalType").value="ALL"; populateOutflowHospitals();
     document.querySelectorAll("#outflowModal .outflow-category-chip").forEach((b)=>b.classList.toggle("active",b.dataset.category==="ALL"));
     setOutflowFree(false); renderOutflowMedicineOptions(); renderOutflowDraft();
 }
@@ -1370,11 +1330,16 @@ function populateOutflowHospitals(){
     const type=document.getElementById("outflowHospitalType").value;
     const box=document.getElementById("outflowHospitalChecks"); if(!box)return;
     const hospitals=getHospitals().filter(h=>!type||type==="ALL"||h.type===type);
-    box.innerHTML=hospitals.length?hospitals.map((h,i)=>`<label class="outflow-hospital-check"><input type="checkbox" value="${escapeHtml(h.name)}" data-type="${escapeHtml(h.type)}"><span>${escapeHtml(h.name)}</span></label>`).join(""):'<div class="outflow-hospital-empty">No hospitals found for this type.</div>';
+    box.innerHTML=hospitals.length?hospitals.map((h,i)=>`<label class="outflow-hospital-check"><input type="checkbox" value="${escapeHtml(h.name)}" data-type="${escapeHtml(h.type)}" checked><span>${escapeHtml(h.name)}</span></label>`).join(""):'<div class="outflow-hospital-empty">No hospitals found for this type.</div>';
 }
 function setOutflowFree(value){ outflowFree=!!value; }
 function toggleOutflowFree(){ setOutflowFree(!outflowFree); }
-function openMedicineFromOutflow(){ document.getElementById("outflowModal")?.classList.remove("open"); openMedicineModal(); window.returnToOutflowAfterMedicine=true; }
+function openMedicineFromOutflow(){
+    if(outflowDraft.length){ finishOutflow(); if(outflowDraft.length) return; }
+    document.getElementById("outflowModal")?.classList.remove("open");
+    window.returnToOutflowAfterMedicine=true;
+    openMedicineModal();
+}
 function addOutflowDraft(){
     const name=document.getElementById("outflowMedicine").value, qty=Number(document.getElementById("outflowQuantity").value);
     const date=todayISO(), med=getMedicines().find(m=>m.name===name);
@@ -1386,7 +1351,7 @@ function addOutflowDraft(){
     selected.forEach(h=>outflowDraft.push({medicine:med.name,type:med.type,quantity:qty,date,price:0,free:true,hospitalType:h.hospitalType,hospital:h.hospital}));
     renderOutflowDraft();
     document.getElementById("outflowMedicineSearch").value="";renderOutflowMedicineOptions();document.getElementById("outflowQuantity").value="";
-    document.querySelectorAll("#outflowHospitalChecks input").forEach(x=>x.checked=false);
+    document.querySelectorAll("#outflowHospitalChecks input").forEach(x=>x.checked=true);
     showNotification("Added to list",`${med.name} was added for ${selected.length} hospital(s).`);
 }
 function renderOutflowDraft(){
@@ -1507,8 +1472,8 @@ function reportDateLong(value){
 function reportTypeLabel(type){ return type==="RHC"?"RHCs":type==="MCH"?"MCHs":type==="CD"?"CDs":String(type||""); }
 function reportRecordsForBatch(batchId){
     const all=getOutflows();
-    const legacyGroupKey=x=>`LEGACY-${String(x.hospital||"").trim().toLowerCase()}|${String(x.hospitalType||"").trim().toLowerCase()}|${String(x.date||"")}`;
-    return all.filter(x=>String(x.batchId||legacyGroupKey(x))===String(batchId));
+    const monthlyGroupKey=x=>{const p=getMonthlyDateParts(x.date);return `MONTH-${String(x.hospitalType||"").trim().toLowerCase()}|${String(x.hospital||"").trim().toLowerCase()}|${p.year}-${String(p.month).padStart(2,"0")}`;};
+    return all.filter(x=>monthlyGroupKey(x)===String(batchId) || String(x.batchId||"")===String(batchId) || String(x.distributionId||"")===String(batchId));
 }
 function reportXmlRun(text,{bold=false,size=20,font="Arial",color="000000",italic=false}={}){
     return `<w:r><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}"/><w:sz w:val="${size}"/>${bold?"<w:b/>":""}${italic?"<w:i/>":""}<w:color w:val="${color}"/></w:rPr><w:t xml:space="preserve">${wordXmlEscape(text)}</w:t></w:r>`;
@@ -1639,6 +1604,7 @@ document.getElementById("editOutflowMedicineSearch")?.addEventListener("input",r
 document.addEventListener("click",e=>{const box=document.getElementById("editOutflowMedicineResults"),input=document.getElementById("editOutflowMedicineSearch");if(box&&!box.hidden&&!box.contains(e.target)&&e.target!==input)box.hidden=true;});
 
 let pendingOutflowDeleteBatchId="";
+let pendingOutflowDeleteRecordId="";
 let activeOutflowInfoBatchId="";
 function getOutflowGroups(){
     const items=getOutflows();
@@ -1646,11 +1612,13 @@ function getOutflowGroups(){
     items.forEach((x,index)=>{
         // Older saved records did not have a batchId. Group those by the
         // distribution identity so one hospital/date distribution stays one row.
-        const legacyKey = `LEGACY-${String(x.hospital||"").trim().toLowerCase()}|${String(x.hospitalType||"").trim().toLowerCase()}|${String(x.date||"")}`;
-        const key=String(x.batchId||legacyKey);
-        if(!groups.has(key))groups.set(key,{key,batchId:x.batchId||key,items:[],first:x});
+        const dateParts=getMonthlyDateParts(x.date);
+        const monthKey=`MONTH-${String(x.hospitalType||"").trim().toLowerCase()}|${String(x.hospital||"").trim().toLowerCase()}|${dateParts.year}-${String(dateParts.month).padStart(2,"0")}`;
+        const key=monthKey;
+        if(!groups.has(key))groups.set(key,{key,batchId:key,items:[],first:x});
         groups.get(key).items.push({...x,__index:index});
     });
+    for (const group of groups.values()) group.items.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
     return Array.from(groups.values()).sort((a,b)=>{
         const da=String(a.items[0]?.date||"");
         const db=String(b.items[0]?.date||"");
@@ -1680,8 +1648,8 @@ function openOutflowInfo(groupKey){
             const expiry=med?.expiry?formatMedicineExpiry(med.expiry):"Not set";
             return `<div class="outflow-info-medicine-card">
             <div class="outflow-info-medicine-main"><span class="outflow-info-type">${escapeHtml(x.type||"OTHER")}</span><div><strong>${escapeHtml(x.medicine)}</strong><small>${escapeHtml(reportDosageForm(x.type))}</small></div></div>
-            <div class="outflow-info-medicine-meta"><span><b>Quantity Supplied</b>${Number(x.quantity||0).toLocaleString()}</span><span><b>Unit Price</b>${x.free?"Free":`Rs ${moneyValue(x.price)}`}</span><span><b>Total Value</b>${x.free?"Free":`Rs ${moneyValue(Number(x.price||0)*Number(x.quantity||0))}`}</span><span><b>Current Stock</b>${currentStock}</span><span><b>Expiry</b>${escapeHtml(expiry)}</span></div>
-            <button type="button" class="directory-action edit-action" onclick="openEditOutflowByRecordId('${escapeHtml(String(x.id))}')" title="Edit medicine" aria-label="Edit medicine"><svg viewBox="0 0 24 24"><path d="M4 20h5L20 9l-5-5L4 15v5zM13.5 5.5l5 5"/></svg></button>
+            <div class="outflow-info-medicine-meta"><span><b>Quantity Supplied</b>${Number(x.quantity||0).toLocaleString()}</span><span><b>Current Stock</b>${currentStock}</span><span><b>Expiry</b>${escapeHtml(expiry)}</span></div>
+            <div class="outflow-item-actions"><button type="button" class="directory-action edit-action" onclick="openEditOutflowByRecordId('${escapeHtml(String(x.id))}')" title="Edit medicine" aria-label="Edit medicine"><svg viewBox="0 0 24 24"><path d="M4 20h5L20 9l-5-5L4 15v5zM13.5 5.5l5 5"/></svg></button><button type="button" class="directory-action delete-action" onclick="openOutflowDeleteRecord('${escapeHtml(String(x.id))}')" title="Delete medicine" aria-label="Delete medicine"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M8 7l1 13h6l1-13"/></svg></button></div>
         </div>`;}).join("");
     }
     document.getElementById("outflowInfoModal")?.classList.add("open");
@@ -1695,6 +1663,7 @@ function openEditOutflowByRecordId(recordId){
     openEditOutflow(index);
 }
 function openOutflowDelete(groupKey){
+    pendingOutflowDeleteRecordId="";
     const group=getOutflowGroups().find(g=>String(g.key)===String(groupKey));
     if(!group)return;
     pendingOutflowDeleteBatchId=String(group.batchId||group.key);
@@ -1706,18 +1675,32 @@ function openOutflowDelete(groupKey){
     if(p)p.innerHTML=`Deleting <strong>${escapeHtml(title)}</strong> will return <strong>${totalUnits.toLocaleString()} units</strong> to medicine stock.`;
     document.getElementById("deleteOutflowModal")?.classList.add("open");
 }
-function closeOutflowDelete(e){if(e&&e.target!==e.currentTarget)return;document.getElementById("deleteOutflowModal")?.classList.remove("open");pendingOutflowDeleteBatchId="";}
+function openOutflowDeleteRecord(recordId){
+    const item=getOutflows().find(x=>String(x.id)===String(recordId));
+    if(!item)return;
+    pendingOutflowDeleteBatchId="";pendingOutflowDeleteRecordId=String(recordId);
+    document.getElementById("deleteOutflowName").textContent=`${item.medicine} → ${item.hospital}`;
+    const p=document.querySelector("#deleteOutflowModal .delete-confirm-modal > p");
+    if(p)p.innerHTML=`Deleting <strong>${escapeHtml(item.medicine)} → ${escapeHtml(item.hospital)}</strong> will return <strong>${Number(item.quantity||0).toLocaleString()} units</strong> to medicine stock.`;
+    document.getElementById("deleteOutflowModal")?.classList.add("open");
+}
+function closeOutflowDelete(e){if(e&&e.target!==e.currentTarget)return;document.getElementById("deleteOutflowModal")?.classList.remove("open");pendingOutflowDeleteBatchId="";pendingOutflowDeleteRecordId="";}
 function confirmOutflowDelete(){
+    if(pendingOutflowDeleteRecordId){
+        const items=getOutflows(),index=items.findIndex(x=>String(x.id)===pendingOutflowDeleteRecordId);
+        if(index>=0){const item=items[index],meds=getMedicines(),med=meds.find(m=>m.name===item.medicine);if(med)med.stock=Number(med.stock||0)+Number(item.quantity||0);items.splice(index,1);saveMedicines(meds);saveOutflows(items);}
+        closeOutflowDelete();closeOutflowInfo();renderMedicineDirectory();renderOutflowDirectory();if(typeof renderMonthlyRecords==="function")renderMonthlyRecords();updateDashboardData();showNotification("Medicine outflow deleted","The selected medicine record was deleted and its quantity was returned to stock.");return;
+    }
     if(!pendingOutflowDeleteBatchId)return;
     const items=getOutflows();
     const key=pendingOutflowDeleteBatchId;
-    const legacyGroupKey=x=>`LEGACY-${String(x.hospital||"").trim().toLowerCase()}|${String(x.hospitalType||"").trim().toLowerCase()}|${String(x.date||"")}`;
-    const affected=items.filter(x=>String(x.batchId||legacyGroupKey(x))===String(key));
+    const legacyGroupKey=x=>{const p=getMonthlyDateParts(x.date);return `MONTH-${String(x.hospitalType||"").trim().toLowerCase()}|${String(x.hospital||"").trim().toLowerCase()}|${p.year}-${String(p.month).padStart(2,"0")}`;};
+    const affected=items.filter(x=>legacyGroupKey(x)===String(key));
     if(!affected.length){closeOutflowDelete();return;}
     const meds=getMedicines();
     affected.forEach(x=>{const m=meds.find(v=>v.name===x.medicine);if(m)m.stock=Number(m.stock||0)+Number(x.quantity||0);});
     saveMedicines(meds);
-    const remaining=items.filter(x=>String(x.batchId||legacyGroupKey(x))!==String(key));
+    const remaining=items.filter(x=>legacyGroupKey(x)!==String(key));
     saveOutflows(remaining);
     renderMedicineDirectory();renderOutflowDirectory();if(typeof renderMonthlyRecords==="function")renderMonthlyRecords();updateDashboardData();closeOutflowDelete();showNotification("Outflow deleted","The complete hospital distribution was deleted and all supplied quantities were returned to stock.");
 }
@@ -2019,8 +2002,8 @@ initMonthlyRecords();
             if(needsEnhance)enhanceAll();
         });
         observer.observe(document.body,{childList:true,subtree:true});
-        // Programmatic filter resets also update the visible custom trigger.
-        window.setInterval(syncAllTriggers,400);
+        // Avoid a permanent polling loop: select change events and option observers
+        // keep custom dropdowns synchronized without repeatedly scanning the DOM.
     }
     if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
 })();
@@ -2084,5 +2067,19 @@ if (typeof updateDashboardData === "function") updateDashboardData();
         document.addEventListener("DOMContentLoaded", initializeDownloadWidgets, { once: true });
     } else {
         initializeDownloadWidgets();
+    }
+})();
+
+// Restore a remembered login after reload/reopening the website. No password is stored.
+(function restoreRememberedLogin(){
+    try {
+        const raw = localStorage.getItem("districtLoggedInUser") || sessionStorage.getItem("districtLoggedInUser");
+        if (!raw) return;
+        const user = JSON.parse(raw);
+        if (user && user.name) openDashboard(user);
+        else { localStorage.removeItem("districtLoggedInUser"); sessionStorage.removeItem("districtLoggedInUser"); }
+    } catch (error) {
+        localStorage.removeItem("districtLoggedInUser"); sessionStorage.removeItem("districtLoggedInUser");
+        console.warn("Could not restore saved login:", error);
     }
 })();

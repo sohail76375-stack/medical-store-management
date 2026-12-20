@@ -69,3 +69,12 @@ VERCEL DEPLOYMENT (this edition is adapted for Vercel, not Render)
 5. Do not share DATABASE_URL, JWT_SECRET, or invite code publicly. Never put them in frontend JS.
 
 IMPORTANT: The existing database tables are expected to be public.app_users and public.app_state, created by SUPABASE-SETUP.sql. This build uses the PostgreSQL connection string; it does not use the old medical_store_state Supabase REST table. Existing browser-local accounts/data are not automatically migrated.
+
+
+USERNAME LOGIN UPDATE (REQUIRED BEFORE DEPLOYMENT)
+1. Open Supabase Dashboard -> SQL Editor.
+2. Run USERNAME-LOGIN-MIGRATION.sql once.
+3. Review the final SELECT result and share each existing user's generated username privately.
+4. Deploy the updated website/API. New website registrations now use username and password.
+5. Existing Android/Windows builds can continue CNIC login because the API keeps CNIC login support.
+Do not delete or reset app_users or medical_store_state.

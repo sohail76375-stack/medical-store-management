@@ -158,7 +158,7 @@
                             <h2>Sign in to your account</h2>
 
                             <p>
-                                Enter your CNIC ID and password to continue.
+                                Enter your username and password to continue.
                             </p>
 
                         </div>
@@ -168,7 +168,7 @@
 
                             <div class="input-group">
 
-                                <label>CNIC ID</label>
+                                <label>Username</label>
 
                                 <div class="input-box">
 
@@ -178,10 +178,10 @@
 
                                     <input
                                         type="text"
-                                        id="loginCnic"
-                                        placeholder="Enter 13 digit CNIC"
-                                        inputmode="numeric"
-                                        maxlength="13"
+                                        id="loginUsername"
+                                        placeholder="Enter your username"
+                                        autocomplete="username"
+                                        maxlength="40"
                                         required
                                     >
 
@@ -328,7 +328,7 @@
 
                             <div class="input-group">
 
-                                <label>CNIC ID</label>
+                                <label>Username</label>
 
                                 <div class="input-box">
 
@@ -338,17 +338,17 @@
 
                                     <input
                                         type="text"
-                                        id="registerCnic"
-                                        placeholder="Enter 13 digit CNIC"
-                                        inputmode="numeric"
-                                        maxlength="13"
+                                        id="registerUsername"
+                                        placeholder="Choose a username"
+                                        autocomplete="username"
+                                        maxlength="40"
                                         required
                                     >
 
                                 </div>
 
                                 <small class="input-hint">
-                                    Enter numbers only.
+                                    Use 3–40 letters, numbers, dots, underscores or hyphens.
                                 </small>
 
                             </div>
@@ -1215,12 +1215,12 @@
                 </div>
             </div>
             <div class="profile-info-grid">
-                <div><span>CNIC</span><strong id="modalProfileCnic">—</strong></div>
+                <div><span>Username</span><strong id="modalProfileCnic">—</strong></div>
                 <div><span>Status</span><strong><i class="status-dot"></i> Active</strong></div>
             </div>
             <div class="profile-actions-list">
                 <button type="button" onclick="showProfilePassword()"><span class="action-symbol"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span><span><b>Change password</b><small>Update your account password</small></span><em>›</em></button>
-                <button type="button" onclick="showNotification('Account secure','Your profile is protected by your CNIC account.')"><span class="action-symbol"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Security status</b><small>Account protection is active</small></span><em>›</em></button>
+                <button type="button" onclick="showNotification('Account secure','Your account is protected by your login credentials.')"><span class="action-symbol"><svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Security status</b><small>Account protection is active</small></span><em>›</em></button>
                 <button type="button" onclick="closeProfileMenu(); logout()"><span class="action-symbol danger"><svg viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M9 12h10"/></svg></span><span><b>Sign out</b><small>End the current session</small></span><em>›</em></button>
             </div>
             <div class="profile-password-panel" id="profilePasswordPanel">

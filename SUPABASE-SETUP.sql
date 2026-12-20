@@ -3,7 +3,8 @@
 CREATE TABLE IF NOT EXISTS public.app_users (
   id BIGSERIAL PRIMARY KEY,
   name TEXT NOT NULL CHECK (char_length(name) BETWEEN 2 AND 120),
-  cnic CHAR(13) NOT NULL UNIQUE CHECK (cnic ~ '^[0-9]{13}$'),
+  cnic CHAR(13) UNIQUE CHECK (cnic IS NULL OR cnic ~ '^[0-9]{13}$'),
+  username TEXT UNIQUE CHECK (username IS NULL OR username ~ '^[A-Za-z0-9._-]{3,40}$'),
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -25,3 +26,11 @@ ALTER TABLE public.app_state ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.app_users FROM anon, authenticated;
 REVOKE ALL ON TABLE public.app_state FROM anon, authenticated;
+
+
+-- Migration for an existing installation: run this section once in Supabase SQL Editor.
+-- Existing accounts keep their CNIC for older Android/Windows versions. Assign a unique
+-- username to each existing account before they can sign in to the updated website.
+ALTER TABLE public.app_users ALTER COLUMN cnic DROP NOT NULL;
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS username TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS app_users_username_unique ON public.app_users (LOWER(username)) WHERE username IS NOT NULL;

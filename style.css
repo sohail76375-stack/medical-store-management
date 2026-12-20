@@ -5795,3 +5795,18 @@ body.light .outflow-modal-actions{background:linear-gradient(180deg,rgba(247,250
 .monthly-table-head>span:nth-child(8),.monthly-table-head>span:nth-child(9),.monthly-table-head>span:nth-child(10),.monthly-record-row>*:nth-child(8),.monthly-record-row>*:nth-child(9),.monthly-record-row>*:nth-child(10){display:none!important}
 .monthly-info-grid #monthlyInfoExpiry,.monthly-info-grid #monthlyInfoPricing,.monthly-info-grid #monthlyInfoUnitPrice,.monthly-info-grid #monthlyInfoTotal{display:none!important}
 .monthly-info-grid>div:has(#monthlyInfoExpiry),.monthly-info-grid>div:has(#monthlyInfoPricing),.monthly-info-grid>div:has(#monthlyInfoUnitPrice),.monthly-info-grid>div:has(#monthlyInfoTotal){display:none!important}
+
+/* Final usability pass: keep the outflow actions clear without covering the draft list. */
+#outflowModal.outflow-modal{max-height:90vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain;padding-bottom:12px}
+#outflowModal .outflow-modal-actions{position:static!important;inset:auto!important;z-index:auto!important;margin:12px 0 0!important;padding:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;box-shadow:none!important;flex-wrap:nowrap}
+#outflowModal .outflow-draft-card{min-height:0;flex:0 0 auto}
+#outflowModal .outflow-draft-list{max-height:230px;min-height:48px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+#outflowModal .outflow-modal-actions button{min-height:42px}
+.outflow-hospital-check{font-size:12px!important;line-height:1.35;min-height:38px}
+.outflow-hospital-empty,.outflow-add-medicine-row>span,.outflow-draft-table-head,.outflow-draft-row,.outflow-draft-head,.outflow-field label,.outflow-form-grid>label{font-size:12px!important}
+.outflow-draft-row{line-height:1.35;padding:9px 0}
+.outflow-category-chip,.outflow-add-medicine-btn{font-size:12px!important}
+@media(max-width:620px){#outflowModal .outflow-modal-actions{position:static!important;flex-wrap:nowrap}#outflowModal .outflow-modal-actions>*{flex:1;min-width:0}}
+
+.outflow-item-actions{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.outflow-info-medicine-card{position:relative}
