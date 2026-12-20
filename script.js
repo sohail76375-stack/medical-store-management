@@ -2175,3 +2175,168 @@ function generateMonthlyDistributedWordReport(){
 // Improve long-page rendering and scrolling without costly animation effects.
 document.documentElement.classList.add('smooth-store-ui');
 
+
+/* =========================================================
+   EDIT DISTRIBUTION IN THE SAME MEDICINE OUTFLOW WORKSPACE
+   ========================================================= */
+const _openOutflowModalNewMode = openOutflowModal;
+const _closeOutflowModalBase = closeOutflowModal;
+const _finishOutflowNewMode = finishOutflow;
+
+openOutflowModal = function(){
+  activeMonthlyGroupKey = '';
+  _openOutflowModalNewMode();
+  const title=document.getElementById('outflowModalTitle');
+  const intro=document.querySelector('#outflowModal > .mini-modal > p');
+  const finish=document.querySelector('#outflowModal .outflow-finish-btn span');
+  if(title)title.textContent='Add Medicine Outflow';
+  if(intro)intro.textContent='Add medicines one by one, then select Finish to save the complete distribution.';
+  if(finish)finish.textContent='Finish';
+};
+
+closeOutflowModal = function(event){
+  _closeOutflowModalBase(event);
+  if(!event || event.target===event.currentTarget || event.type===undefined){
+    activeMonthlyGroupKey='';
+  }
+};
+
+function openEditHospitalMonth(groupKey){
+  const group=getOutflowGroups().find(g=>String(g.key)===String(groupKey));
+  if(!group || !group.items.length)return;
+  activeMonthlyGroupKey=String(group.key);
+  const first=group.items[0];
+  outflowFinishInProgress=false;
+  outflowDraft=group.items.map(item=>({...item}));
+  outflowFree=true;
+  outflowMedicineCategory='ALL';
+
+  const modal=document.getElementById('outflowModal');
+  if(!modal)return;
+  const title=document.getElementById('outflowModalTitle');
+  const intro=modal.querySelector('.mini-modal > p');
+  const finish=modal.querySelector('.outflow-finish-btn span');
+  if(title)title.textContent='Edit Medicine Outflow';
+  if(intro)intro.textContent='Update this hospital distribution. Add medicines, change quantities or remove items, then save changes.';
+  if(finish)finish.textContent='Save changes';
+
+  document.getElementById('outflowDate').value=first.date||todayISO();
+  document.getElementById('outflowQuantity').value='';
+  document.getElementById('outflowMedicineSearch').value='';
+  document.getElementById('outflowHospitalType').value=first.hospitalType||'ALL';
+  populateOutflowHospitals();
+  // Editing is scoped to the selected hospital-month group. Keep its hospital
+  // selected and prevent accidental additions to a different hospital.
+  document.querySelectorAll('#outflowHospitalChecks input[type="checkbox"]').forEach(check=>{
+    const selected=check.value===first.hospital;
+    check.checked=selected;
+    check.disabled=true;
+  });
+  document.querySelectorAll('#outflowModal .outflow-category-chip').forEach(button=>button.classList.toggle('active',button.dataset.category==='ALL'));
+  setOutflowFree(true);
+  renderOutflowMedicineOptions();
+  renderOutflowDraft();
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden','false');
+  modal.scrollTop=0;
+  document.getElementById('outflowMedicineSearch')?.focus({preventScroll:true});
+}
+
+function saveEditedHospitalMonthFromOutflow(){
+  const group=getOutflowGroups().find(g=>String(g.key)===activeMonthlyGroupKey);
+  if(!group)return;
+  const proposed=outflowDraft.map(item=>({...item}));
+  if(!proposed.length){showNotification('No medicines','Keep at least one medicine in this distribution or use Delete from the distribution list.');return;}
+  if(proposed.some(item=>!item.medicine||!Number.isInteger(Number(item.quantity))||Number(item.quantity)<1||!item.date)){
+    showNotification('Check medicine details','Every medicine needs a valid name, whole-number quantity and date.');return;
+  }
+
+  const original=group.items.map(item=>({...item}));
+  const medicines=getMedicines();
+  const adjusted=medicines.map(item=>({...item}));
+  // Restore the old distribution quantities first, then validate the replacement.
+  for(const item of original){
+    const medicine=adjusted.find(m=>m.name===item.medicine);
+    if(medicine)medicine.stock=Number(medicine.stock||0)+Number(item.quantity||0);
+  }
+  const requested=new Map();
+  for(const item of proposed)requested.set(item.medicine,(requested.get(item.medicine)||0)+Number(item.quantity));
+  for(const [name,qty] of requested){
+    const medicine=adjusted.find(m=>m.name===name);
+    if(!medicine || Number(medicine.stock||0)<qty){
+      showNotification('Insufficient stock',`${name} needs ${qty} units, but only ${Number(medicine?.stock||0).toLocaleString()} are available after restoring this distribution.`);
+      return;
+    }
+  }
+  for(const [name,qty] of requested){
+    const medicine=adjusted.find(m=>m.name===name);
+    medicine.stock=Number(medicine.stock||0)-qty;
+  }
+
+  const oldMedicinesRaw=localStorage.getItem('districtMedicineMedicines');
+  const oldOutflowsRaw=localStorage.getItem('districtMedicineOutflows');
+  try{
+    const oldIds=new Set(original.map(item=>String(item.id)));
+    const remaining=getOutflows().filter(item=>!oldIds.has(String(item.id)));
+    const replacement=proposed.map((item,index)=>({
+      ...item,
+      id:item.id&& !String(item.id).startsWith('edit-') ? item.id : `EDIT-${Date.now()}-${index}-${Math.random().toString(36).slice(2,6)}`,
+      batchId:original[0].batchId||group.key,
+      distributionId:original[0].distributionId||group.key,
+      hospital:original[0].hospital,
+      hospitalType:original[0].hospitalType,
+      price:0,
+      free:true
+    }));
+    saveMedicines(adjusted);
+    saveOutflows([...remaining,...replacement]);
+  }catch(error){
+    if(oldMedicinesRaw===null)localStorage.removeItem('districtMedicineMedicines');
+    else localStorage.setItem('districtMedicineMedicines',oldMedicinesRaw);
+    if(oldOutflowsRaw===null)localStorage.removeItem('districtMedicineOutflows');
+    else localStorage.setItem('districtMedicineOutflows',oldOutflowsRaw);
+    showNotification('Changes not saved',error.message||'Could not save the distribution.');
+    return;
+  }
+
+  activeMonthlyGroupKey='';
+  outflowDraft=[];
+  const modal=document.getElementById('outflowModal');
+  modal?.classList.remove('open');
+  modal?.setAttribute('aria-hidden','true');
+  const checks=document.querySelectorAll('#outflowHospitalChecks input[type="checkbox"]');
+  checks.forEach(check=>check.disabled=false);
+  if(document.getElementById('outflowModalTitle'))document.getElementById('outflowModalTitle').textContent='Add Medicine Outflow';
+  const finish=document.querySelector('#outflowModal .outflow-finish-btn span');if(finish)finish.textContent='Finish';
+  renderMedicineDirectory();renderOutflowDirectory();updateDashboardData();
+  if(typeof renderMonthlyRecords==='function')renderMonthlyRecords();
+  showNotification('Distribution updated','The existing hospital-month distribution and current stock have been updated.');
+}
+
+finishOutflow = function(){
+  if(activeMonthlyGroupKey){saveEditedHospitalMonthFromOutflow();return;}
+  _finishOutflowNewMode();
+};
+
+// Quantity is directly editable in the current-outflow list while in the editor.
+renderOutflowDraft = function(){
+  const list=document.getElementById('outflowDraftList');
+  const count=document.getElementById('outflowDraftCount');
+  if(count)count.textContent=`${outflowDraft.length} item${outflowDraft.length===1?'':'s'}`;
+  if(!list)return;
+  list.innerHTML=outflowDraft.length?outflowDraft.map((item,index)=>
+    `<div class="outflow-draft-row" data-draft-index="${index}">
+      <span title="${escapeHtml(item.medicine)}">${escapeHtml(item.medicine)}</span>
+      <span>${escapeHtml(item.type||'OTHER')}</span>
+      <span><input class="outflow-draft-quantity" aria-label="Quantity for ${escapeHtml(item.medicine)}" type="number" min="1" step="1" value="${Number(item.quantity||1)}" data-index="${index}"></span>
+      <span title="${escapeHtml(item.hospital)}">${escapeHtml(item.hospital)}</span>
+      <span></span>
+      <span><button type="button" class="outflow-draft-remove" onclick="removeOutflowDraft(${index})" title="Remove medicine" aria-label="Remove ${escapeHtml(item.medicine)}">×</button></span>
+    </div>`).join(''):
+    '<div class="outflow-draft-empty">No medicines added yet. Select a medicine and press Next.</div>';
+  list.querySelectorAll('.outflow-draft-quantity').forEach(input=>input.addEventListener('change',()=>{
+    const index=Number(input.dataset.index),quantity=Number(input.value);
+    if(!Number.isInteger(quantity)||quantity<1){input.value=outflowDraft[index]?.quantity||1;showNotification('Invalid quantity','Enter a whole number greater than zero.');return;}
+    if(outflowDraft[index])outflowDraft[index].quantity=quantity;
+  }));
+};

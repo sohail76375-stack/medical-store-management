@@ -5884,3 +5884,45 @@ html.smooth-store-ui { scroll-behavior: smooth; }
   .outflow-row.outflow-group-row { grid-template-columns: 28px minmax(0,1fr) auto; }
   .outflow-group-row .directory-actions { grid-column: 2 / -1; justify-content: flex-start; }
 }
+
+/* Edit mode uses the exact same Medicine Outflow workspace as new entries. */
+#outflowModal .outflow-modal{
+  width:min(880px,calc(100vw - 28px));
+  max-height:min(92vh,920px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(94,153,211,.72) rgba(255,255,255,.035);
+  padding:28px 30px 22px;
+  contain:layout paint;
+}
+#outflowModal .outflow-form-grid{gap:16px;}
+#outflowModal .outflow-hospital-checks,
+#outflowModal .outflow-draft-list,
+#outflowModal .outflow-medicine-results{
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(94,153,211,.72) rgba(255,255,255,.035);
+}
+#outflowModal .outflow-draft-list{max-height:230px;min-height:54px;}
+#outflowModal .outflow-modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;position:static!important;margin:16px 0 0!important;padding:0!important;background:transparent!important;backdrop-filter:none!important;box-shadow:none!important;}
+#outflowModal .outflow-modal-actions button{min-width:112px;min-height:44px;}
+#outflowModal .outflow-modal-actions .outflow-next-btn{margin-right:auto;}
+#outflowModal .outflow-hospital-check input:disabled{opacity:.9;cursor:not-allowed;}
+#outflowModal .outflow-hospital-check:has(input:disabled){opacity:.82;}
+#outflowModal .medicine-picker button{min-width:48px;min-height:44px;display:grid;place-items:center;}
+#outflowModal .outflow-draft-card{contain:layout paint;}
+#outflowModal .outflow-draft-row{min-height:42px;}
+#outflowModal .outflow-draft-list::-webkit-scrollbar,#outflowModal::-webkit-scrollbar,#outflowModal .outflow-hospital-checks::-webkit-scrollbar{width:9px;}
+#outflowModal .outflow-draft-list::-webkit-scrollbar-thumb,#outflowModal::-webkit-scrollbar-thumb,#outflowModal .outflow-hospital-checks::-webkit-scrollbar-thumb{background:rgba(94,153,211,.65);border-radius:20px;border:2px solid transparent;background-clip:padding-box;}
+@media(max-width:700px){
+  #outflowModal .outflow-modal{padding:22px 16px 18px;max-height:94vh;}
+  #outflowModal .outflow-modal-actions{flex-wrap:wrap;}
+  #outflowModal .outflow-modal-actions button{flex:1;min-width:0;}
+  #outflowModal .outflow-modal-actions .outflow-next-btn{margin-right:0;}
+}
+#outflowModal .outflow-draft-row{grid-template-columns:minmax(120px,1.5fr) 54px 90px minmax(105px,1fr) 8px 34px;align-items:center;gap:8px;}
+#outflowModal .outflow-draft-quantity{width:76px;max-width:100%;min-height:34px;padding:5px 8px;border:1px solid rgba(117,159,201,.28);border-radius:8px;background:rgba(8,23,40,.82);color:var(--text);font:inherit;font-weight:750;}
+#outflowModal .outflow-draft-remove{width:30px;height:30px;border:1px solid rgba(238,105,130,.24);border-radius:8px;background:rgba(238,105,130,.1);color:#ff8197;font-size:20px;line-height:1;cursor:pointer;}
+#outflowModal .outflow-draft-remove:hover{background:rgba(238,105,130,.2);}
