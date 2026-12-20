@@ -5840,3 +5840,47 @@ html.smooth-store-ui { scroll-behavior: smooth; }
 @media(max-width:760px){.monthly-report-generator-grid{grid-template-columns:1fr}.hospital-month-edit-row{align-items:stretch;flex-wrap:wrap}.hospital-month-edit-row label{min-width:calc(50% - 8px)}.hospital-month-edit-row .directory-action{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){html.smooth-store-ui{scroll-behavior:auto}.monthly-generator-btn{transition:none}}
 .outflow-directory-list>.outflow-row,.monthly-records-list>.monthly-record-row,.outflow-info-medicine-card { content-visibility:auto;contain-intrinsic-size:68px; }
+
+/* FIX: Always show hospital-month outflow actions (the rows use .outflow-row,
+   not .directory-row, so the generic hover-only rule hid these controls). */
+.outflow-group-row .directory-actions,
+.outflow-group-row:hover .directory-actions,
+.outflow-group-row:focus-within .directory-actions {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  pointer-events: auto !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 124px;
+}
+.outflow-group-row .directory-action {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  border-radius: 9px;
+}
+.outflow-group-row .directory-action.info-action { color: #69bdff; }
+.outflow-group-row .directory-action.edit-action { color: #a6aaff; }
+.outflow-group-row .directory-action.delete-action { color: #ff8191; }
+.outflow-table-head,
+.outflow-row.outflow-group-row {
+  grid-template-columns: 42px minmax(145px, 1.6fr) 65px 90px 65px 75px 85px 132px;
+}
+.outflow-group-row .outflow-group-hospital small { font-size: 9px; }
+@media (max-width: 900px) {
+  .outflow-table-head,
+  .outflow-row.outflow-group-row {
+    grid-template-columns: 32px minmax(130px, 1.5fr) 55px 78px 55px 65px 72px 120px;
+    gap: 6px;
+  }
+}
+@media (max-width: 700px) {
+  .outflow-row.outflow-group-row { grid-template-columns: 28px minmax(0,1fr) auto; }
+  .outflow-group-row .directory-actions { grid-column: 2 / -1; justify-content: flex-start; }
+}
