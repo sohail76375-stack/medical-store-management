@@ -1369,7 +1369,7 @@
                 </div>
                 <div class="outflow-field">
                     <label>Hospital</label>
-                    <div id="outflowHospitalChecks" class="outflow-hospital-checks"><div class="outflow-hospital-empty">Choose a hospital type first.</div></div>
+                    <div class="outflow-hospital-select-tools"><label class="outflow-select-all-label"><input type="checkbox" id="outflowSelectAllHospitals" checked onchange="toggleAllOutflowHospitals(this.checked)"><span>Select all hospitals by default</span></label><span class="outflow-hospital-selection-hint">Uncheck only hospitals you want to exclude.</span></div><div id="outflowHospitalChecks" class="outflow-hospital-checks"><div class="outflow-hospital-empty">Choose a hospital type first.</div></div>
                 </div>
                 <div class="outflow-add-medicine-row"><button type="button" class="outflow-add-medicine-btn" onclick="openMedicineFromOutflow()">＋ Add New Medicine</button><span>Select multiple hospitals to issue the same medicine together.</span></div>
             </div>
@@ -1378,7 +1378,7 @@
                 <div class="outflow-draft-table-head"><span>Medicine</span><span>Category</span><span>Qty</span><span>Hospital</span><span></span><span></span></div>
                 <div id="outflowDraftList" class="outflow-draft-list"></div>
             </div>
-            <div class="outflow-modal-actions"><button class="cancel-action-btn" type="button" onclick="closeOutflowModal()">Cancel</button><button class="modal-primary-btn outflow-next-btn" type="button" onclick="addOutflowDraft()"><span>Next</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button><button class="modal-primary-btn outflow-finish-btn" type="button" onclick="finishOutflow()"><span>Finish</span><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></button></div>
+            <div class="outflow-autosave-status" id="outflowAutosaveStatus" role="status" aria-live="polite">Draft autosave is on · every 10 seconds</div><div class="outflow-modal-actions"><button class="cancel-action-btn" type="button" onclick="closeOutflowModal()">Cancel</button><button class="modal-primary-btn outflow-next-btn" type="button" onclick="addOutflowDraft()"><span>Next</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button><button class="modal-primary-btn outflow-finish-btn" type="button" onclick="finishOutflow()"><span>Finish</span><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></button></div>
         </div>
     </div>
 

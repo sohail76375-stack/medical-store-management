@@ -5926,3 +5926,22 @@ html.smooth-store-ui { scroll-behavior: smooth; }
 #outflowModal .outflow-draft-quantity{width:76px;max-width:100%;min-height:34px;padding:5px 8px;border:1px solid rgba(117,159,201,.28);border-radius:8px;background:rgba(8,23,40,.82);color:var(--text);font:inherit;font-weight:750;}
 #outflowModal .outflow-draft-remove{width:30px;height:30px;border:1px solid rgba(238,105,130,.24);border-radius:8px;background:rgba(238,105,130,.1);color:#ff8197;font-size:20px;line-height:1;cursor:pointer;}
 #outflowModal .outflow-draft-remove:hover{background:rgba(238,105,130,.2);}
+
+
+/* Outflow select-all control and visible autosave feedback */
+.outflow-hospital-select-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:rgba(90,150,220,.07)}
+.outflow-select-all-label{display:inline-flex;align-items:center;gap:9px;color:var(--text);font-size:13px;font-weight:700;cursor:pointer}
+.outflow-select-all-label input{width:17px;height:17px;accent-color:#20b995;cursor:pointer}
+.outflow-hospital-selection-hint{color:var(--muted);font-size:11px}
+.outflow-autosave-status{margin:10px 2px 0;color:var(--muted);font-size:11px;text-align:right}
+.outflow-modal-actions{position:sticky;bottom:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:12px 0 2px;background:linear-gradient(180deg,transparent,var(--card) 28%)}
+.outflow-modal-actions button{min-height:42px}
+/* Theme-aware download controls and popup */
+body.light .header-download-btn{background:linear-gradient(135deg,#ffffff,#eaf3ff);color:#18314f;border-color:rgba(24,112,205,.24);box-shadow:0 5px 16px rgba(35,82,135,.12)}
+body.light .header-download-btn:hover{background:linear-gradient(135deg,#eaf4ff,#dcecff);border-color:#2788e8;color:#125eaf}
+body.light .download-btn-icon{background:#168bce;color:#fff}
+body.light .download-popup{background:rgba(255,255,255,.98);color:#1b304b;border-color:rgba(33,112,190,.18);box-shadow:0 18px 48px rgba(34,68,108,.18)}
+body.light .download-popup h3,body.light .download-popup strong{color:#1b304b}
+body.light .download-popup p,body.light .download-popup small{color:#65778e}
+body.light .download-popup a,body.light .download-popup button{background:#edf5ff;color:#176fc4;border-color:#d7e7f8}
+@media(max-width:640px){.outflow-hospital-select-tools{align-items:flex-start;flex-direction:column}.outflow-modal-actions{flex-wrap:wrap}.outflow-modal-actions button{flex:1 1 auto}}

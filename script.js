@@ -2340,3 +2340,122 @@ renderOutflowDraft = function(){
     if(outflowDraft[index])outflowDraft[index].quantity=quantity;
   }));
 };
+
+
+/* =========================================================
+   OUTLFOW QUALITY-OF-LIFE: AUTOSAVE, SELECT-ALL, ENTER KEYS
+   Draft checkpoints are local recovery data; stock is changed
+   only when Finish/Save Changes is explicitly confirmed.
+========================================================= */
+(function installOutflowSafetyAndKeyboard(){
+  const DRAFT_KEY='districtMedicineOutflowDraftCheckpoint_v1';
+  let lastCheckpointAt=0;
+  const $=id=>document.getElementById(id);
+  function checkpointDraft(showStatus=false){
+    const modal=$('outflowModal');
+    if(!modal || (!modal.classList.contains('open') && !outflowDraft.length)) return;
+    const checks=[...document.querySelectorAll('#outflowHospitalChecks input[type="checkbox"]')].map(c=>({value:c.value,checked:c.checked,disabled:c.disabled,type:c.dataset.type}));
+    const data={version:1,savedAt:new Date().toISOString(),draft:outflowDraft.map(x=>({...x})),activeGroupKey:activeMonthlyGroupKey||'',form:{medicine:$('outflowMedicine')?.value||'',search:$('outflowMedicineSearch')?.value||'',quantity:$('outflowQuantity')?.value||'',hospitalType:$('outflowHospitalType')?.value||'ALL',date:$('outflowDate')?.value||todayISO(),checks}};
+    try{localStorage.setItem(DRAFT_KEY,JSON.stringify(data));lastCheckpointAt=Date.now();const status=$('outflowAutosaveStatus');if(status&&showStatus)status.textContent='Draft saved just now';}
+    catch(error){const status=$('outflowAutosaveStatus');if(status)status.textContent='Autosave unavailable — browser storage is full';console.warn('Outflow draft autosave failed',error);}
+  }
+  function readCheckpoint(){try{const value=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return value&&Array.isArray(value.draft)?value:null;}catch{return null;}}
+  function restoreCheckpoint(){
+    const saved=readCheckpoint();if(!saved||!saved.draft.length)return false;
+    // Never silently replace an active editor or a newly started unsaved draft.
+    if(outflowDraft.length)return false;
+    outflowDraft=saved.draft.map(x=>({...x}));
+    if(saved.activeGroupKey){activeMonthlyGroupKey=saved.activeGroupKey;const title=$('outflowModalTitle');if(title)title.textContent='Edit Medicine Outflow';const finish=$('outflowModal')?.querySelector('.outflow-finish-btn span');if(finish)finish.textContent='Save changes';}
+    if($('outflowDate'))$('outflowDate').value=saved.form?.date||todayISO();
+    if($('outflowQuantity'))$('outflowQuantity').value=saved.form?.quantity||'';
+    if($('outflowMedicineSearch'))$('outflowMedicineSearch').value=saved.form?.search||'';
+    if($('outflowHospitalType'))$('outflowHospitalType').value=saved.form?.hospitalType||'ALL';
+    populateOutflowHospitals();
+    const savedChecks=saved.form?.checks||[];
+    document.querySelectorAll('#outflowHospitalChecks input[type="checkbox"]').forEach(c=>{const match=savedChecks.find(x=>x.value===c.value);if(match){c.checked=!!match.checked;c.disabled=!!match.disabled;}});
+    if($('outflowMedicine'))$('outflowMedicine').value=saved.form?.medicine||'';
+    renderOutflowDraft();renderOutflowMedicineOptions();
+    if($('outflowAutosaveStatus'))$('outflowAutosaveStatus').textContent='Recovered autosaved draft from '+new Date(saved.savedAt).toLocaleString();
+    showNotification('Draft recovered','Your previous medicine outflow progress has been restored.');
+    return true;
+  }
+  function clearCheckpoint(){try{localStorage.removeItem(DRAFT_KEY);}catch{}}
+
+  // Wrap the final workspace opener so any unfinished checkpoint can be recovered.
+  const originalOpen=window.openOutflowModal;
+  window.openOutflowModal=function(){
+    originalOpen();
+    const saved=readCheckpoint();
+    if(saved?.draft?.length){restoreCheckpoint();}
+    else checkpointDraft(false);
+    syncSelectAll();
+  };
+
+  // Closing the modal never discards the draft. It checkpoints immediately and
+  // hides the modal; reopening restores the same draft. Escape/backdrop included.
+  window.closeOutflowModal=function(event){
+    if(event && event.target!==event.currentTarget)return;
+    checkpointDraft(true);
+    const modal=$('outflowModal');if(modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
+  };
+
+  function syncSelectAll(){
+    const master=$('outflowSelectAllHospitals');if(!master)return;
+    const checks=[...document.querySelectorAll('#outflowHospitalChecks input[type="checkbox"]:not(:disabled)')];
+    master.checked=checks.length>0&&checks.every(c=>c.checked);
+    master.indeterminate=checks.some(c=>c.checked)&&!master.checked;
+  }
+  window.toggleAllOutflowHospitals=function(checked){
+    document.querySelectorAll('#outflowHospitalChecks input[type="checkbox"]:not(:disabled)').forEach(c=>c.checked=!!checked);
+    checkpointDraft(false);
+  };
+  const basePopulate=window.populateOutflowHospitals;
+  window.populateOutflowHospitals=function(){basePopulate();syncSelectAll();};
+  document.addEventListener('change',e=>{
+    if(e.target.matches('#outflowHospitalChecks input[type="checkbox"]')){syncSelectAll();checkpointDraft(false);}
+    if(e.target.closest('#outflowModal') && e.target.matches('input,select')) checkpointDraft(false);
+  });
+  document.addEventListener('input',e=>{if(e.target.closest('#outflowModal')&&e.target.matches('input,select'))checkpointDraft(false);});
+
+  // Medicine search: Enter selects the only match (or the first exact/prefix
+  // match), then moves focus to quantity.
+  $('outflowMedicineSearch')?.addEventListener('keydown',e=>{
+    if(e.key!=='Enter')return;
+    e.preventDefault();
+    const box=$('outflowMedicineResults');
+    const buttons=[...(box?.querySelectorAll('.medicine-search-result')||[])];
+    if(!buttons.length){showNotification('No medicine found','Try another medicine name.');return;}
+    const term=$('outflowMedicineSearch').value.trim().toLowerCase();
+    const chosen=buttons.find(b=>(b.dataset.name||'').toLowerCase()===term)||buttons[0];
+    chosen.click();
+    $('outflowQuantity')?.focus();
+    checkpointDraft(false);
+  });
+  // Enter in quantity is equivalent to Next. It validates all fields using the
+  // existing addOutflowDraft routine and preserves the selected hospitals.
+  $('outflowQuantity')?.addEventListener('keydown',e=>{
+    if(e.key!=='Enter')return;
+    e.preventDefault();
+    const before=outflowDraft.length;
+    addOutflowDraft();
+    if(outflowDraft.length>before){checkpointDraft(true);$('outflowMedicineSearch')?.focus();}
+  });
+
+  // Every 10 seconds, and immediately after edits, persist a recovery snapshot.
+  window.setInterval(()=>checkpointDraft(true),10000);
+  window.addEventListener('beforeunload',()=>checkpointDraft(false));
+
+  // A successful Finish or edit-save clears the recovery checkpoint.
+  const originalFinish=window.finishOutflow;
+  window.finishOutflow=function(){
+    const wasEditing=!!activeMonthlyGroupKey;
+    const countBefore=getOutflows().length;
+    originalFinish();
+    window.setTimeout(()=>{
+      const stillOpen=$('outflowModal')?.classList.contains('open');
+      if(!stillOpen && (wasEditing || getOutflows().length>=countBefore)) clearCheckpoint();
+    },250);
+  };
+  const originalSaveEdited=window.saveEditedHospitalMonthFromOutflow;
+  if(typeof originalSaveEdited==='function')window.saveEditedHospitalMonthFromOutflow=function(){originalSaveEdited();if(!$('outflowModal')?.classList.contains('open'))clearCheckpoint();};
+})();
