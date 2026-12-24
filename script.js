@@ -785,6 +785,7 @@ updateDashboardThemeUI();
 ========================================== */
 
 function logout() {
+    exitAdminMode();
 
     dashboardPage.classList.remove(
         "active"
@@ -2459,3 +2460,65 @@ renderOutflowDraft = function(){
   const originalSaveEdited=window.saveEditedHospitalMonthFromOutflow;
   if(typeof originalSaveEdited==='function')window.saveEditedHospitalMonthFromOutflow=function(){originalSaveEdited();if(!$('outflowModal')?.classList.contains('open'))clearCheckpoint();};
 })();
+
+
+/* SECURE ADMIN USER CONTROL */
+let adminSessionToken = sessionStorage.getItem('districtAdminSession') || '';
+function openAdminLogin(){
+  const modal=document.getElementById('adminLoginModal'); if(!modal)return;
+  document.getElementById('adminLoginError').textContent='';
+  document.getElementById('adminPasswordInput').value='';
+  modal.classList.add('open'); modal.setAttribute('aria-hidden','false');
+  setTimeout(()=>document.getElementById('adminPasswordInput')?.focus(),80);
+}
+function closeAdminLogin(){const m=document.getElementById('adminLoginModal');if(m){m.classList.remove('open');m.setAttribute('aria-hidden','true');}}
+async function adminApi(path, options={}){
+  const response=await fetch('/api/state?key='+encodeURIComponent(path),{...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+adminSessionToken,...(options.headers||{})}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'Administrator request failed.');
+  return data;
+}
+document.getElementById('adminLoginForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();const password=document.getElementById('adminPasswordInput').value;
+  const error=document.getElementById('adminLoginError');error.textContent='Checking…';
+  try{
+    const r=await fetch('/api/state?key=admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+    const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Admin authentication failed.');
+    adminSessionToken=data.token;sessionStorage.setItem('districtAdminSession',adminSessionToken);
+    closeAdminLogin();document.getElementById('adminNavItem').style.display='flex';
+    document.getElementById('adminAccessBtn').classList.add('is-authenticated');
+    openAdminPanel(document.getElementById('adminNavItem'));loadAdminUsers();
+    showNotification('Administrator access granted','User control is now available in the sidebar.');
+  }catch(err){error.textContent=err.message;}
+});
+function openAdminPanel(button){
+  if(!adminSessionToken){openAdminLogin();return;}
+  document.querySelectorAll('.dashboard-section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('adminSection')?.classList.add('active');
+  document.querySelectorAll('.sidebar .nav-item').forEach(b=>b.classList.remove('active'));
+  button?.classList.add('active');
+  document.getElementById('dashboardTitle').textContent='Admin User Control';
+  document.getElementById('dashboardSubtitle').textContent='Approve registrations and manage authorized accounts.';
+  loadAdminUsers();
+}
+async function loadAdminUsers(){
+  const list=document.getElementById('adminUserList'),stats=document.getElementById('adminUserStats');if(!list)return;
+  list.innerHTML='<div class="admin-empty">Loading accounts…</div>';
+  try{
+    const data=await adminApi('admin-users');const users=data.users||[];
+    const pending=users.filter(u=>!u.is_approved).length,active=users.filter(u=>u.is_approved&&u.is_active!==false).length;
+    stats.innerHTML=`<span><b>${users.length}</b> Total users</span><span><b>${pending}</b> Pending approval</span><span><b>${active}</b> Active users</span>`;
+    if(!users.length){list.innerHTML='<div class="admin-empty">No registered users found.</div>';return;}
+    list.innerHTML=users.map(u=>{const status=!u.is_approved?'Pending':u.is_active===false?'Deactivated':'Approved';const safeId=String(u.id).replace(/[^a-zA-Z0-9_-]/g,'');return `<article class="admin-user-row"><div class="admin-user-avatar">${escapeHtml((u.name||u.username||'U').charAt(0).toUpperCase())}</div><div class="admin-user-details"><strong>${escapeHtml(u.name||'Unnamed user')}</strong><small>@${escapeHtml(u.username||'no-username')}</small></div><span class="admin-status ${!u.is_approved?'pending':u.is_active===false?'inactive':'approved'}">${status}</span><div class="admin-user-actions">${!u.is_approved?`<button class="admin-approve" onclick="changeAdminUser('${safeId}',{is_approved:true,is_active:true})">Approve</button>`:''}${u.is_approved&&u.is_active!==false?`<button class="admin-deactivate" onclick="changeAdminUser('${safeId}',{is_active:false})">Deactivate</button>`:''}${u.is_approved&&u.is_active===false?`<button class="admin-approve" onclick="changeAdminUser('${safeId}',{is_active:true})">Activate</button>`:''}<button class="admin-delete" onclick="deleteAdminUser('${safeId}')">Delete</button></div></article>`}).join('');
+  }catch(err){list.innerHTML=`<div class="admin-empty admin-error">${escapeHtml(err.message)}<br><small>Check admin API deployment and database migration.</small></div>`;}
+}
+async function changeAdminUser(id,changes){try{await adminApi('admin-users',{method:'PATCH',body:JSON.stringify({id,changes})});showNotification('User updated','Account access settings have been saved.');await loadAdminUsers();}catch(e){showNotification('Update failed',e.message);}}
+async function deleteAdminUser(id){if(!confirm('Permanently delete this user account? This cannot be undone.'))return;try{await adminApi('admin-users',{method:'DELETE',body:JSON.stringify({id})});showNotification('User deleted','The account has been removed.');await loadAdminUsers();}catch(e){showNotification('Delete failed',e.message);}}
+function exitAdminMode(){adminSessionToken='';sessionStorage.removeItem('districtAdminSession');const nav=document.getElementById('adminNavItem');if(nav)nav.style.display='none';document.getElementById('adminAccessBtn')?.classList.remove('is-authenticated');}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  if(adminSessionToken){
+    const nav=document.getElementById('adminNavItem');if(nav)nav.style.display='flex';
+    document.getElementById('adminAccessBtn')?.classList.add('is-authenticated');
+  }
+});

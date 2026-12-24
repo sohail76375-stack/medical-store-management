@@ -683,7 +683,10 @@
             </nav>
 
             <div class="sidebar-divider"></div>
-            <div class="menu-label">SYSTEM</div>
+            <div class="menu-label">ADMIN</div>
+            <button class="nav-item admin-nav-item" id="adminNavItem" type="button" style="display:none" onclick="openAdminPanel(this)">
+                <span class="nav-icon" aria-hidden="true">♙</span><span class="nav-text">User Control</span><span class="nav-arrow">›</span>
+            </button>
 
             <div class="sidebar-bottom">
                 <button class="nav-item theme-nav" id="dashboardThemeBtn" onclick="toggleDashboardTheme()" type="button">
@@ -714,6 +717,7 @@
                     <button class="header-icon-btn" type="button" aria-label="Notifications">
                         <span class="header-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span><i class="notification-dot"></i>
                     </button>
+                    <button class="admin-access-btn" id="adminAccessBtn" type="button" onclick="openAdminLogin()"><span aria-hidden="true">♙</span> Admin</button>
                     <div class="download-widget">
     <button class="header-download-btn" type="button" aria-expanded="false" aria-label="Download application">
         <span class="download-btn-icon" aria-hidden="true">↓</span>
@@ -1153,6 +1157,14 @@
                 </div>
             </section>
 
+            <section id="adminSection" class="dashboard-section admin-section">
+                <div class="admin-panel-card">
+                    <div class="admin-panel-heading"><div><span class="dashboard-label">ADMINISTRATION</span><h2>User access control</h2><p>Approve registration requests and manage access to the store.</p></div><button type="button" class="admin-refresh-btn" onclick="loadAdminUsers()">↻ Refresh</button></div>
+                    <div class="admin-stats" id="adminUserStats"><span>Loading user accounts…</span></div>
+                    <div class="admin-user-list" id="adminUserList"><div class="admin-empty">Sign in as administrator to load accounts.</div></div>
+                </div>
+            </section>
+
         </main>
 
     </div>
@@ -1444,6 +1456,17 @@
                 <button type="button" class="modal-primary-btn word-download-btn" onclick="downloadLatestOutflowReport()"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg><span>Download Word Report</span></button>
             </div>
         </div>
+    </div>
+
+    <!-- ADMIN PASSWORD GATE -->
+    <div class="admin-modal-backdrop" id="adminLoginModal" aria-hidden="true">
+      <section class="admin-login-card" role="dialog" aria-modal="true" aria-labelledby="adminLoginTitle">
+        <button class="admin-modal-close" type="button" onclick="closeAdminLogin()" aria-label="Close">×</button>
+        <div class="admin-modal-icon">♙</div><span class="dashboard-label">SECURE ADMIN ACCESS</span>
+        <h2 id="adminLoginTitle">Administrator login</h2><p>Enter the administrator password to open user controls.</p>
+        <form id="adminLoginForm"><label for="adminPasswordInput">Admin password</label><input id="adminPasswordInput" type="password" autocomplete="current-password" required placeholder="Enter admin password"><button class="admin-submit-btn" type="submit">Next <span>→</span></button></form>
+        <small id="adminLoginError" class="admin-error" role="alert"></small>
+      </section>
     </div>
 
     <!-- NOTIFICATION -->
