@@ -1981,7 +1981,14 @@ initMonthlyRecords();
     document.addEventListener("click",closeIfOutside,true);
     document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();});
     window.addEventListener("resize",()=>{if(activeShell&&menu&&!menu.hidden)positionMenu(activeShell);});
-    window.addEventListener("scroll",()=>{if(activeShell&&menu&&!menu.hidden)positionMenu(activeShell);},true);
+    let scrollPositionFrame=0;
+    window.addEventListener("scroll",()=>{
+        if(scrollPositionFrame)return;
+        scrollPositionFrame=requestAnimationFrame(()=>{
+            scrollPositionFrame=0;
+            if(activeShell&&menu&&!menu.hidden)positionMenu(activeShell);
+        });
+    },{capture:true,passive:true});
 
     function syncAllTriggers(){
         document.querySelectorAll("select.native-select-source").forEach(select=>{
