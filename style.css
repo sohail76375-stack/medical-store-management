@@ -5946,6 +5946,54 @@ body.light .download-popup p,body.light .download-popup small{color:#65778e}
 body.light .download-popup a,body.light .download-popup button{background:#edf5ff;color:#176fc4;border-color:#d7e7f8}
 @media(max-width:640px){.outflow-hospital-select-tools{align-items:flex-start;flex-direction:column}.outflow-modal-actions{flex-wrap:wrap}.outflow-modal-actions button{flex:1 1 auto}}
 
+/* Low-power GPU / CPU profile: keep the layout stable and avoid repaint-heavy
+   fixed artwork, blurred layers, and hover motion during scroll. */
+.dashboard-page,
+body.light .dashboard-page {
+    background-attachment: scroll;
+}
+.dashboard-page::before,
+.dashboard-page::after {
+    display: none;
+    animation: none;
+    filter: none;
+}
+.sidebar,
+.admin-modal-backdrop,
+.download-popup,
+.custom-dropdown-menu,
+.medicine-search-results {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+.sidebar {
+    contain: layout paint;
+    transition: none !important;
+}
+.sidebar *,
+.sidebar *::before,
+.sidebar *::after {
+    scroll-behavior: auto;
+}
+.dashboard-main {
+    min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+    .nav-item:hover,
+    .stat-card:hover,
+    .medicine-row:hover,
+    .monthly-record-row:hover {
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: reduce), (update: slow) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 
 /* ADMIN ACCESS — uses the existing navy/emerald visual language */
 .admin-access-btn{display:inline-flex;align-items:center;gap:9px;padding:11px 16px;border-radius:13px;border:1px solid rgba(67,190,164,.30);background:linear-gradient(135deg,rgba(17,157,135,.18),rgba(23,105,232,.13));color:var(--text);font:700 13px inherit;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease;white-space:nowrap}

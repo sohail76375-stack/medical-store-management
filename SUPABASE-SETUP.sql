@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS public.app_users (
   cnic CHAR(13) UNIQUE CHECK (cnic IS NULL OR cnic ~ '^[0-9]{13}$'),
   username TEXT UNIQUE CHECK (username IS NULL OR username ~ '^[A-Za-z0-9._-]{3,40}$'),
   password_hash TEXT NOT NULL,
+  is_approved BOOLEAN NOT NULL DEFAULT TRUE,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -26,6 +28,10 @@ ALTER TABLE public.app_state ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.app_users FROM anon, authenticated;
 REVOKE ALL ON TABLE public.app_state FROM anon, authenticated;
+
+-- Admin access requires these fields on databases created before user controls.
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS is_approved BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE public.app_users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
 
 
 -- Migration for an existing installation: run this section once in Supabase SQL Editor.
